@@ -1,4 +1,4 @@
-"""The work shift of phase 2: 30 minutes of SYNTHETIC poses of the Dobot, the same every time.
+"""The simulated work shift of the questions (phase 2): 30 minutes of SYNTHETIC poses of the Dobot, the same every time.
 
 The shift goes from 10:00:00 to 10:30:00 of a given day, one pose every 5 seconds (361 poses). It is
 built so that the DT built by the LLM in phase 1 (limits from the User Guide p. 23, alarms at 10 degrees
@@ -10,8 +10,7 @@ from the limits) has something to say:
   - j4 swings between -60 and 60 degrees (no documented limit: the documents disagree).
 x, y, z, r are placeholders that move with the joints, NOT the kinematics of the Dobot.
 
-The answers to the questions are computed from these same values (see prepare_reading.py), so they do
-not depend on what an LLM says.
+The answers to the questions are computed from these same values, so they do not depend on what an LLM says.
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))

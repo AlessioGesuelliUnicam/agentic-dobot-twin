@@ -1,4 +1,4 @@
-"""MCP server that lets the LLM search the documents of the device and read their pages (phase 1).
+"""MCP server that lets the LLM search the documents of the device and read their pages (to build the DT and to answer).
 
 The retrieval is in search.py: lexical search (BM25) or hybrid search (BM25 + embeddings of bge-m3 with
 Ollama, the best pages of the two taken in turn), chosen with SEARCH_MODE=bm25 / SEARCH_MODE=hybrid. Every result carries the

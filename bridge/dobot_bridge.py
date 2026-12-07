@@ -1,23 +1,23 @@
 """Bridge between the real Dobot Magician (USB) and its DT in ThingsBoard (MQTT).
 
-Every --interval seconds it asks the arm its pose (GetPose of the Communication Protocol V1.1.5,
-see dobot_protocol.py) and sends it to ThingsBoard as telemetry: x, y, z, r, j1, j2, j3, j4, the same
-keys the simulator sends. If the arm or ThingsBoard is lost, it tries again without stopping.
+Every --interval seconds it asks the arm its pose (GetPose of the Communication Protocol V1.1.5, see
+dobot_protocol.py) and the state of the gripper (GetEndEffectorGripper), and sends them to ThingsBoard as telemetry:
+x, y, z, r, j1, j2, j3, j4, gripper, pump, with the keys of the station and of the maintenance counter when they
+change. If the arm or ThingsBoard is lost, it tries again without stopping.
 
-By default it only reads. With --commands it also accepts commands from ThingsBoard (two-way RPC, sent by the
-chat only after the operator confirmed): "stop" (stops the movement at once), "home" (homing: the home position stored in the firmware, 0/45/45/0 by default) and
-"move_joint" {joint, angle} (one joint to an angle, the others where they are, at 20% speed). The chat checks the
-angle against the limits of the DT; the bridge checks it again against the limits of the arm, whatever the DT says:
-J1 -90/90, J2 0/85, J3 -10/90 from the ALARM Description V1.0.1, p. 7 (Table 3.4); J4 -150/150 measured on the
-real arm on 1 Dec 2026 (firmware 3.7.0), because there the -90/90 of Table 3.4 does not hold for J4.
+By default it only reads. With --commands it also accepts the commands of the chat (two-way RPC, sent only after the
+operator confirmed): stop, home, move_joint, gripper, start_station, sequence and maintenance_done (handle_command).
+The chat checks every target against the limits of the DT; the bridge checks it again against the limits of the
+arm, whatever the DT says: J1 -90/90, J2 0/85, J3 -10/90 from the ALARM Description V1.0.1, p. 7 (Table 3.4);
+J4 -150/150 measured on the real arm (firmware 3.7.0), because there the -90/90 of Table 3.4 does not hold for J4.
 
-The data go to the device "Dobot Magician (real arm)", a copy of a DT built in phase 1 (same profile:
-alarm rules and calculated fields; same attributes: meanings, units, limits, sources), so that real and
-simulated data are not mixed. The first time, create it with --create-from.
+The data go to the device "Dobot Magician (real arm)", a copy of a DT built by the building agent (same profile:
+alarm rules and calculated fields; same attributes: meanings, units, limits, sources), so that the data of
+different arms are not mixed. The first time, create it with --create-from.
 
     python bridge/dobot_bridge.py --test                    # one pose, printed; nothing is sent
     python bridge/dobot_bridge.py --print-only                   # poses printed every second; nothing is sent
-    python bridge/dobot_bridge.py --create-from "Dobot Magician (LLM qwen3_8_flash_next 165317)"   # once
+    python bridge/dobot_bridge.py --create-from "<a DT built by the agent>"   # once
     python bridge/dobot_bridge.py                            # the bridge: poses to ThingsBoard
     python bridge/dobot_bridge.py --port /dev/cu.usbserial-1410 --interval 0.5
     python bridge/dobot_bridge.py --commands                  # also the commands of the chat
@@ -143,7 +143,7 @@ def open_arm(port):
 
 
 def create_lab_device(source_name, name):
-    """Device `name` on the profile of `source_name`, with its server attributes (as prepare_reading.py)."""
+    """Device `name` on the profile of `source_name`, with its server attributes."""
     import thingsboard as C
     c = C.client()
     src = c.get("/api/tenant/devices", params={"deviceName": source_name})
@@ -169,7 +169,7 @@ def mqtt_client(name, on_command=None):
     c = C.client()
     dev = c.get("/api/tenant/devices", params={"deviceName": name})
     if dev.status_code != 200 or not dev.text:
-        sys.exit(f"Device '{name}' not found: create it with --create-from \"<device of a phase-1 DT>\".")
+        sys.exit(f"Device '{name}' not found: create it with --create-from \"<a DT built by the agent>\".")
     token = C.access_token(c, dev.json()["id"]["id"])
     m = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
     m.username_pw_set(token)
@@ -205,9 +205,9 @@ def main():
     ap.add_argument("--device", default=DEVICE, help=f"device in ThingsBoard (default '{DEVICE}')")
     ap.add_argument("--test", action="store_true", help="reads one pose, prints it and exits; sends nothing")
     ap.add_argument("--print-only", action="store_true", help="prints the poses without sending them")
-    ap.add_argument("--create-from", metavar="DEVICE_FASE1", help="creates the device of the laboratory copying this DT and exits")
+    ap.add_argument("--create-from", metavar="SOURCE_DEVICE", help="creates the device of the laboratory copying this DT and exits")
     ap.add_argument("--commands", action="store_true",
-                    help="accepts the commands of the chat (stop, home, move joint); without it, read only")
+                    help="accepts the commands of the chat (stop, home, joints, gripper, station, sequences); without it, read only")
     a = ap.parse_args()
 
     if a.create_from:

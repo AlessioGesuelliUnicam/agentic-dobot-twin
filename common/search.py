@@ -1,4 +1,4 @@
-"""Retrieval over the pages of the documents in manuals/, used by documents_mcp.py and search_check.py.
+"""Retrieval over the pages of the documents in manuals/, used by documents_mcp.py.
 
 Two modes, chosen with the environment variable SEARCH_MODE:
   - "bm25" (default): lexical search, BM25 over the words of each page. Fast and exact, but it finds a

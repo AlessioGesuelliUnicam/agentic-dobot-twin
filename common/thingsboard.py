@@ -1,4 +1,4 @@
-"""Shared helpers for the Dobot tests: login to ThingsBoard and find or create the device."""
+"""Shared helpers: login to ThingsBoard and find or create the device of the Dobot."""
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 _sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
@@ -57,4 +57,4 @@ def profile_id(c):
     for p in page["data"]:
         if p["name"] == PROFILE:
             return p["id"]["id"]
-    sys.exit(f"Profile '{PROFILE}' not found: run prova1_telemetria.py first")
+    sys.exit(f"Profile '{PROFILE}' not found: create the device first (bridge/dobot_bridge.py --create-from, or the building agent)")

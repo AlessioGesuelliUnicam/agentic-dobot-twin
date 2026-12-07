@@ -1,4 +1,4 @@
-"""Laboratory test, 1 Dec 2026: does the firmware accept a point-to-point move (SetPTPCmd, MOVJ_ANGLE) of J4
+"""Diagnostic (used in the laboratory on 1 Dec 2026): does the firmware accept a point-to-point move (SetPTPCmd, MOVJ_ANGLE) of J4
 beyond the planning limits of the ALARM Description V1.0.1 (p. 7, Table 3.4: J4 -90/90)?
 
 Jogging J4 from DobotLab reached -150/150 with no alarm. The bridge refuses PTP moves of J4 beyond +-90 because of

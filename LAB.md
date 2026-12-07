@@ -10,7 +10,7 @@ Notes from the laboratory sessions of December 2026 (what was really needed). Al
   `/dev/cu.usbserial-0001`, no driver to install.
 - Mounted: servo (J4) on GP3 of the forearm, pneumatic gripper kit, pump on SW1 (power) and GP1 (signal) on the back
   of the base. Connect or disconnect peripherals only with the arm switched off (User Guide p. 2).
-- Offset of the gripper: x 59.7 mm (DobotLab sets it when "Pinza" (gripper) is chosen; it stays in the firmware): x, y, z
+- Offset of the gripper: x 59.7 mm (DobotLab sets it when the gripper is chosen as end effector; it stays in the firmware): x, y, z
   are the tip of the gripper. Home saved in the arm: x 209.7, y 0, z 100 (about J2 3°, J3 14°), not 0/45/45/0.
 - Measured limits: J4 -150/+150 (by hand and PTP, no alarm). The arm stretched far out (J3 below 0 with J2 above 50)
   goes into the alarm "parallelogram positive limitation" (0x48, red LED): the "up" points must keep J3 positive.

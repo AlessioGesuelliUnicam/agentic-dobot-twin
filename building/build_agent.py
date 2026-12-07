@@ -1,4 +1,4 @@
-"""Test 5, phase 1: a local LLM builds the DT of the Dobot in ThingsBoard from its documents.
+"""The building agent (phase 1, category 1): a local LLM builds the DT of the Dobot in ThingsBoard from its documents.
 
 The LLM has two MCP servers and one local tool:
   - documents_mcp.py: search the documents in manuals/ and read their pages, with the source to cite;
@@ -7,12 +7,13 @@ The LLM has two MCP servers and one local tool:
     page or was given by the operator;
   - ask_operator: when a value is not in the documents, or the documents disagree, the LLM asks the
     operator. The answers are saved and the builder accepts them with source "operator".
-At the end the DT is exported to results/ and, if reference_dt.json exists, compared with it.
+At the end the DT is exported to results/ and, if a reference twin building/reference_dt.json is provided,
+compared with it (compare_dt.py).
 
 Models: Ollama (default) or any OpenAI-compatible server (--backend openai --base-url ...).
 
     python building/build_agent.py --model qwen3:30b                          # asks you in the terminal
-    python building/build_agent.py --model qwen3:30b --answers building/operator_answers.json   # fixed answers
+    python building/build_agent.py --model qwen3:30b --answers my_answers.json   # fixed answers, for repeatable runs
     python building/build_agent.py --backend openai --base-url http://127.0.0.1:8000 --model <name>
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
@@ -76,7 +77,7 @@ ASK_TOOL = {"type": "function", "function": {
         "question": {"type": "string", "description": "the question, in English"}}}}}
 
 
-# what counts as "I don't know" in an operator's answer (Italian kept: older answer files and chats)
+# what counts as "I don't know" in an operator's answer (Italian answers are recognised too)
 DONT_KNOW = ("i don't know", "i dont know", "don't know", "dont know", "unknown", "not known", "no idea", "-", "?",
              "non lo so", "non so", "boh")
 
@@ -269,7 +270,7 @@ def gaps(device, operator, required=None):
 
 
 async def run(a, device, operator, system=None, request=None, required=None, env_extra=None, report=None):
-    """The agent of phase 1. The tests use only the first three arguments. The operator chat
+    """The building agent. The command line uses only the first three arguments. The operator chat
     (chat/build_job.py) passes its own system prompt and request, the quantities required, the folder
     of the documents (env_extra) and `report`, called with every step so that the chat can show it."""
     def tell(**event):
@@ -398,7 +399,7 @@ def main():
     except (Exception, SystemExit) as e:  # noqa: BLE001  (the run is saved anyway; export later with export_dt.py)
         print(f"\nExport of the DT failed ({e!r}). When ThingsBoard is on: "
               f"python building/export_dt.py \"{device}\" --out {out}")
-    with open(f"results/building_{tag}.jsonl", "a", encoding="utf-8") as f:   # prova5_... before 4 Dec 2026
+    with open(f"results/building_{tag}.jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps({"model": a.model, "backend": a.backend, "think": a.think, "device": device,
                             "label": a.label, "fixed_answers": a.answers, "margin": a.margin,
                             "max_reminders": a.max_reminders, "max_tokens_answer": a.max_answer_tokens,

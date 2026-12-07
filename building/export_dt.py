@@ -1,10 +1,10 @@
-"""Exports the DT of a device from ThingsBoard to a JSON file, for the evaluation of phase 1.
+"""Exports the DT of a device from ThingsBoard to a JSON file, to keep it or to compare it with another.
 
 The JSON has the same shape as reference_dt.json (the DT built by hand from the manual), so that
 compare_dt.py can compare the DT built by the LLM with the reference.
 
     python building/export_dt.py "Dobot Magician (LLM)"                      # -> results/dt_Dobot_Magician_LLM.json
-    python building/export_dt.py "Dobot Magician (LLM)" --out mio_file.json
+    python building/export_dt.py "Dobot Magician (LLM)" --out my_twin.json
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))

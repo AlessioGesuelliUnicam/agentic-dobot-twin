@@ -28,8 +28,8 @@ class Counter:
             d = json.load(open(path, encoding="utf-8"))
         except (OSError, ValueError):
             d = {}
-        self.grips = int(d.get("grips", d.get("prese")) or 0)   # "prese": files written before 4 Dec 2026
-        self.last_maintenance = d.get("last_maintenance", d.get("ultima_manutenzione"))
+        self.grips = int(d.get("grips") or 0)
+        self.last_maintenance = d.get("last_maintenance")
         self.closed = None            # the last state seen: the first reading counts nothing
         self.changed = True           # sent once at the start of the bridge
 

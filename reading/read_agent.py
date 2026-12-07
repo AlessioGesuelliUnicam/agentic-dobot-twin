@@ -1,4 +1,6 @@
-"""Test 6, phase 2: the LLM answers the operator's questions reading the DT (category 2).
+"""The reading agent (phase 2, category 2): the LLM answers the operator's questions reading the DT.
+
+The operator chat uses its function ask(). From the command line it runs the questions of questions.py:
 
 Each question of questions.py is asked in a new conversation, in one of three conditions:
   --condition dt     the agent has the reading tools of dt_reader_mcp.py (DT in ThingsBoard) and the
@@ -6,8 +8,8 @@ Each question of questions.py is asked in a new conversation, in one of three co
   --condition documents  only the tools of the manufacturer's documents (documents_mcp.py): a RAG without the DT
   --condition none  the same model, with the same instructions, but no tools: it can answer only
                       from what it knows in general about the Dobot.
-The answers are saved in results/reading_<model>_<condition>.jsonl (fase2_... before 4 Dec 2026) with the right answer computed by
-prepare_reading.py (run it first), and judged by evaluate_reading.py.
+The answers are saved in results/reading_<model>_<condition>.jsonl, next to the right answers, which are read from
+results/reading_truth.json (computed from the twin and the simulated shift; not part of this repository).
 
     python reading/read_agent.py --model qwen3:30b --condition dt
     python reading/read_agent.py --backend openai --base-url http://127.0.0.1:8000 --model qwen3.8-flash-next --condition none
@@ -182,9 +184,9 @@ def main():
     if not a.base_url:
         a.base_url = (os.environ.get("OLLAMA_URL", "http://localhost:11434") if a.backend == "ollama"
                       else "http://127.0.0.1:8000")
-    path = truth_file()   # reading_truth.json, or fase2_verita.json before 4 Dec 2026
+    path = truth_file()
     if not os.path.exists(path):
-        sys.exit(f"{path} is missing: run prepare_reading.py first.")
+        sys.exit(f"{path} is missing: it holds the right answers of the questions (see questions.py).")
     truth = json.load(open(path, encoding="utf-8"))
     asyncio.run(run(a, truth))
 

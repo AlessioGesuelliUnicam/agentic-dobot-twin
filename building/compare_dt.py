@@ -1,10 +1,10 @@
-"""Compares the DT built by the LLM with the reference DT built by hand from the manual (phase 1).
+"""Compares the DT built by the LLM with a reference DT written by hand from the manuals.
 
 Both files have the shape written by export_dt.py. For every quantity of the reference it checks the
 unit and the limits; a limit the LLM wrote where the manual gives none counts as INVENTED, which is the
 error that matters most. The meanings are free text: they are printed side by side, to be judged by hand.
 
-    python building/compare_dt.py building/reference_dt.json results/dt_Dobot_Magician_LLM.json
+    python building/compare_dt.py my_reference_dt.json results/dt_Dobot_Magician_LLM.json
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))

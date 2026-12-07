@@ -1,4 +1,4 @@
-"""PROTOTYPE of the new MCP tools for phase 1 (the LLM builds the DT), for ThingsBoard CE 4.3.
+"""MCP tools to build a Digital Twin in ThingsBoard CE 4.3 (phase 1, category 1: the LLM builds the DT).
 
 These are the tools the official MCP server does not have. As in Köhle et al., each tool checks its
 input and, if something is wrong, returns an error message to the LLM instead of writing.
@@ -6,7 +6,7 @@ Design rules: an alarm can only be built on a limit that has already been docume
 so the LLM cannot invent thresholds (the limit of Kim et al.); and a unit or a limit is accepted only
 if it appears on the cited page of a document in manuals/ or was given by the operator (ask_operator
 in the agent), so the LLM cannot pass a guess off as documentation. DT_CHECK_SOURCES=0 switches the
-second check off (only for the old test 3b, which uses test limits).
+second check off (only for tests with made-up limits).
 
 Tools:
   create_device          device + profile (from its type) + credentials, with the quantities it will send

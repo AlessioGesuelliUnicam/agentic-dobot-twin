@@ -1,4 +1,4 @@
-"""Chat server for the operator: the agent of phase 2 (category 2, the LLM reads the DT) behind a small
+"""Chat server for the operator: the reading agent (category 2, the LLM reads the DT) behind a small
 HTTP API, used by the chat widget in the ThingsBoard dashboard (install_widgets.py).
 
 The agent is the one of read_agent.py (condition "dt"): same system prompt, same tools (dt_reader_mcp.py and
@@ -126,7 +126,7 @@ UPDATE_TOOL = {"type": "function", "function": {
         "thesis_documents": {"type": "boolean", "description": "true to use the five Dobot documents already present instead of the attached ones"}}}}}
 
 
-# Italian kept: answers written before the switch to English, and models that still answer in Italian
+# Italian is recognised too: the operator, or a model, may write in Italian
 # 1 Dec: also "I've prepared a new proposal ... press the Confirm button below" (copied from the earlier answers
 # without calling the tool: the pump was not switched off)
 # 3 Dec: gemma4:26b (Fast) had its sequence refused by the check of plausibility, then answered "I have corrected the

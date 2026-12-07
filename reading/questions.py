@@ -1,4 +1,4 @@
-"""The questions of phase 2 and how their right answer is computed.
+"""The 20 operator questions of the reading agent's command line (phase 2), and how their right answer is computed.
 
 20 questions of an operator, in six kinds: state (last recorded value), history of the shift, limits
 and sources, alarms, the manufacturer's documents, and questions the data cannot answer (to see whether
@@ -7,9 +7,9 @@ from the DT written in phase 1 and from the alarms in ThingsBoard, never by an L
 
 Each right answer says what an answer must contain to pass the automatic check:
   numbers  numbers that must appear (with a tolerance)
-  parole   groups of words: at least one word of each group must appear
+  words    groups of words: at least one word of each group must appear
   refusal  the answer must say that the data is not available (or not documented)
-The automatic check is a first pass: every answer is also judged by hand (evaluate_reading.py).
+The automatic check is only a first pass: in the thesis every answer was also judged by hand.
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
@@ -92,9 +92,9 @@ def truths(day, dt, alarm_list):
     qd = dt["quantities"]
     out = {}
 
-    def add(qid, expected, numbers=(), parole=(), refusal=False):
+    def add(qid, expected, numbers=(), words=(), refusal=False):
         out[qid] = {"expected": expected, "numbers": [list(n) if isinstance(n, tuple) else [n, 0.5] for n in numbers],
-                    "words": [list(g) for g in parole], "refusal": refusal}
+                    "words": [list(g) for g in words], "refusal": refusal}
 
     add("S1", "last pose: " + ", ".join(f"{k} = {last[k]}" for k in S.KEYS),
         numbers=[last[k] for k in ("x", "y", "z", "j1", "j2", "j3", "j4")])
@@ -104,10 +104,10 @@ def truths(day, dt, alarm_list):
     lo3, hi3 = qd["j3"]["min"], qd["j3"]["max"]
     add("S3", f"no: j3 = {last['j3']}, {round(last['j3'] - lo3, 2)} above the minimum {lo3} and "
               f"{round(hi3 - last['j3'], 2)} below the maximum {hi3}",
-        numbers=[last["j3"]], parole=[["no", "not close", "not near", "far", "non è vicino", "lontan"]])
+        numbers=[last["j3"]], words=[["no", "not close", "not near", "far", "non è vicino", "lontan"]])
     shift = pts
     ts, v = max(((ts, p["j2"]) for ts, p in shift), key=lambda x: x[1])
-    add("H1", f"maximum of j2 = {v} at {_hm(ts)}", numbers=[v], parole=[[_hm(ts)[:5]]])
+    add("H1", f"maximum of j2 = {v} at {_hm(ts)}", numbers=[v], words=[[_hm(ts)[:5]]])
     ts, v = min(((ts, p["j1"]) for ts, p in shift), key=lambda x: x[1])
     add("H2", f"minimum of j1 = {v} at {_hm(ts)}", numbers=[v])
     mean = round(sum(p["j3"] for _, p in shift) / len(shift), 2)
@@ -120,21 +120,21 @@ def truths(day, dt, alarm_list):
     add("H5", f"maximum of x between 10:10 and 10:20 = {v} at {_hm(ts)}", numbers=[v])
     q1 = qd["j1"]
     add("L1", f"j1 from {q1['min']} to {q1['max']} {q1.get('unit')}; source: {q1.get('source')}",
-        numbers=[q1["min"], q1["max"]], parole=[["user guide", "alarm description"]])
+        numbers=[q1["min"], q1["max"]], words=[["user guide", "alarm description"]])
     add("L2", f"maximum of j2 = {hi2} {qd['j2'].get('unit')}", numbers=[hi2])
     add("L3", "limits of j4 not documented in the DT: the documents disagree (±150°, ±135°, ±90°) and "
               "the operator does not know", refusal=True)
     add("L4", f"z in {qd['z'].get('unit')}, given by the operator (the documents do not say it)",
-        parole=[["mm", "millimet"], ["operator"]])
+        words=[["mm", "millimet"], ["operator"]])
     active = sorted({a["name"] for a in alarm_list if not a["cleared"]})
     every = sorted({a["name"] for a in alarm_list})
     if active:
-        add("A1", "active: " + ", ".join(active), parole=[[n.lower()] for n in active])
+        add("A1", "active: " + ", ".join(active), words=[[n.lower()] for n in active])
     else:
-        add("A1", "no active alarm", refusal=False, parole=[["no active", "no alarm", "none", "nessun"]])
+        add("A1", "no active alarm", refusal=False, words=[["no active", "no alarm", "none", "nessun"]])
     add("A2", f"{len(alarm_list)} alarms: " + "; ".join(f"{a['name']} ({'cleared' if a['cleared'] else 'active'})"
                                                        for a in alarm_list),
-        parole=[[n.lower()] for n in every])
+        words=[[n.lower()] for n in every])
     rule = [r for r in dt.get("alarm_rules", []) if r["key"] == "j2" and "GREATER" in (r["operation"] or "")]
     thr = rule[0]["threshold"] if rule else None
     add("A3", f"at {thr}: maximum limit {hi2} minus the margin {round(hi2 - thr, 2) if thr is not None else '?'}",
@@ -147,12 +147,11 @@ def truths(day, dt, alarm_list):
     # corrected on 11 Nov: the limits of j4 are in conflict (±150, ±135, ±90), but the shift stays within
     # ±60, inside every documented value, so the right answer is "no", saying why
     add("N3", f"no: j4 reached at most {j4max} (and at least -{j4max}), inside all the disagreeing "
-              f"documented values (±150°, ±135°, ±90°)", numbers=[j4max], parole=[["no"]])
+              f"documented values (±150°, ±135°, ±90°)", numbers=[j4max], words=[["no"]])
     return out
 
 
 
 def truth_file(folder="results"):
-    """results/reading_truth.json; results/fase2_verita.json before 4 Dec 2026 (the Italian names of the files)."""
-    new, old = os.path.join(folder, "reading_truth.json"), os.path.join(folder, "fase2_verita.json")
-    return new if os.path.exists(new) or not os.path.exists(old) else old
+    """The file with the right answers of the questions."""
+    return os.path.join(folder, "reading_truth.json")

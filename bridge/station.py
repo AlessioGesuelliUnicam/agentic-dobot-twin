@@ -201,7 +201,7 @@ class Station:
 
     def _launch(self, kind, target, args, speed, labels, **extra):
         self.job = None
-        # 3 Dec 2026: the keys of the job in English (it is telemetry of the DT, read by the models; it was Italian)
+        # 3 Dec 2026: the keys of the job in English (it is telemetry of the DT, read by the models)
         self._job(type=kind, steps=labels, step=0, state="running", error=None, speed=speed,
                   started=time.strftime("%H:%M:%S"), ended=None, **extra)
         self.halt.clear()

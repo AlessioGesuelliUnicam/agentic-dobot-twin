@@ -6,8 +6,8 @@ documents_mcp.py), with the same checks on the sources. What changes is only the
     (ask_operator) appear in the chat and wait for the answer there;
   - every step of the agent is shown while it works; at the end the chat shows the card of the DT;
   - the documents are uploaded from the chat into "collections", folders in documents/, separate from
-    manuals/ (the five documents of the thesis tests, offered as a fixed collection that cannot change).
-The builds are saved in results/chat_costruzioni/, apart from the tests of the thesis.
+    manuals/ (the five Dobot documents, offered as a fixed collection that cannot change).
+The builds are saved in results/chat_builds/.
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))

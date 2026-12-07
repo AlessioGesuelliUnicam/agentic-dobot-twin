@@ -27,7 +27,9 @@ physical arm. Everything the model writes or executes passes through determinist
 | `common/` | ThingsBoard access, pages of the documents and search |
 | `tests/` | tests of the deterministic code (no LLM, no ThingsBoard, no arm) |
 
-The scripts of the evaluation of the thesis (repeated runs, judgement) are not part of this repository.
+In the comments of the code, *phase 1* is the building of the twin (category 1 of the thesis, the LLM builds the DT)
+and *phase 2* its reading (category 2, the LLM reads the DT to answer or act). The scripts of the evaluation of the
+thesis (repeated runs, judgement) are not part of this repository.
 
 ## Requirements
 

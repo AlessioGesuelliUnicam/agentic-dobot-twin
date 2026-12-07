@@ -1,7 +1,7 @@
 // Widget of the operator chat (chat_server.py), two tabs:
 //   Chat       the LLM reads the DT to answer (category 2); asked to create a DT, with the documents attached with the
 //              clip, it starts the agent of phase 1 (category 1): its steps and questions appear in the conversation;
-//   Documents  the collections of PDFs: the five of the thesis tests, and those attached in the chat.
+//   Documents  the collections of PDFs: the five Dobot documents, and those attached in the chat.
 // The DT read by the chat (and by the "Dobot arm state" widget) is chosen in the header.
 self.onInit = function () {
     var root = self.ctx.$container[0];

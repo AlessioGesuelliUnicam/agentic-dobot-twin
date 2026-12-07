@@ -22,7 +22,7 @@ import uuid
 from thingsboard import check, client
 
 TITLE = "Dobot Magician - assistant"
-OLD_TITLES = ("Dobot Magician - assistente",)   # 30 Nov: the Italian dashboard is renamed, not duplicated
+OLD_TITLES = ()   # titles of earlier versions of the dashboard, renamed instead of duplicated
 HERE = os.path.dirname(os.path.abspath(__file__))
 WIDGETS = {   # fqn: (folder, name, description)
     "dobot_chat": ("chat_widget", "Dobot assistant (LLM)",

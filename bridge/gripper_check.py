@@ -1,4 +1,4 @@
-"""Laboratory test, 1 Dec 2026: the pneumatic gripper through the protocol, without DobotLab.
+"""Diagnostic: the pneumatic gripper through the protocol, without DobotLab.
 
 SetEndEffectorGripper (ID 63, Communication Protocol V1.1.5 p. 19, Table 63): isCtrlEnable (1 = air pump on),
 isGripped (1 = close, 0 = open). GetEndEffectorGripper (same ID, read) gives the state. Close DobotLink and the

@@ -1,4 +1,4 @@
-"""Reading tools for phase 2: the LLM reads the DT in ThingsBoard to answer the operator.
+"""Reading tools (phase 2, category 2): the LLM reads the DT in ThingsBoard to answer the operator.
 
 Every tool returns data already interpreted (computed by code, as the pre-computed KPIs of Cho et al.),
 with its time in Italian time and, for limits and units, the source written in the DT in phase 1. No
@@ -226,8 +226,7 @@ def describe(q, key):
            else "limits not documented" if q.get("min") is None and q.get("max") is None
            else f"minimum {q.get('min')}, maximum {q.get('max')}")
     prov = q.get("provenance") or {}
-    who = {"documento": "document", "operatore": "operator", "non verificata": "not verified"}   # DTs built in Italian
-    p = ", ".join(f"{f} from the {who.get(v, v)}" for f, v in prov.items()) or "none"
+    p = ", ".join(f"{f} from the {v}" for f, v in prov.items()) or "none"
     ev = f"\nquote from the document: «{q['evidence']}»" if q.get("evidence") else ""
     return (f"{key}: {q.get('meaning') or 'meaning not documented'}\nunit: {unit}; {lim}\n"
             f"source: {q.get('source') or 'none'}\nprovenance of the values: {p}{ev}")
