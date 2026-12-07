@@ -1,0 +1,7 @@
+# Image of the operator chat (chat_server.py). The code is not copied: kit_dobot is mounted at /app by
+# docker-compose.yml, so a change to the code needs only `docker compose restart chat`, not a rebuild.
+FROM python:3.13-slim
+# pypdf: to read the documents uploaded from the chat
+RUN pip install --no-cache-dir "mcp==2.3.0" "httpx==0.28.1" "pypdf==7.0.0" tzdata
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1

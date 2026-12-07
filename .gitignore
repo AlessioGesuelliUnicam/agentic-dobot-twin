@@ -1,0 +1,20 @@
+# local, never in the repository
+.env
+.bridge_token
+.emulated_port
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.idea/
+.DS_Store
+
+# manufacturer documents (Dobot): PDFs, text per page and embeddings, not redistributed
+manuals/
+documents/
+
+# what the programs write while running (the final results are kept outside the repository)
+results/
+dt_creati/
+built_dts/
+bridge/maintenance*.json
