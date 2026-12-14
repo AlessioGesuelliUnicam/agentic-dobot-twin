@@ -1,0 +1,9 @@
+# versions of the .venv used for the thesis (Python 3.15)
+httpx==0.28.1
+mcp==2.3.0
+paho-mqtt==2.2.0
+pypdf==7.0.0
+pyserial==3.5
+pytest==9.2.0
+starlette==1.10.0
+uvicorn==0.54.0

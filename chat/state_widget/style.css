@@ -1,0 +1,51 @@
+.dts, .dts * { box-sizing: border-box; }
+.dts { --blue: #305680; --border: #e3e7ee; --muted: #6b7280; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow-y: auto; font-family: Roboto, "Helvetica Neue", Arial, sans-serif; font-size: 13px; color: #1f2328; gap: 10px; }
+.dts-head { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 2px 34px 10px 2px; border-bottom: 1px solid var(--border); }
+.dts-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dts-logo { flex: 0 0 34px; height: 34px; border-radius: 10px; background: #eaf0f7; color: var(--blue); display: flex; align-items: center; justify-content: center; }
+.dts-logo svg { width: 20px; height: 20px; }
+.dts-title { font-weight: 500; font-size: 16px; line-height: 1.2; }
+.dts-state { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.dts-dot { flex: 0 0 8px; height: 8px; border-radius: 50%; background: #b0b7c3; }
+.dts-state.ok .dts-dot { background: #2e9d4f; box-shadow: 0 0 0 3px rgba(46, 157, 79, .15); }
+.dts-state.stale .dts-dot { background: #d98a00; } .dts-state.stale { color: #a35f00; }
+.dts-state.err .dts-dot { background: #d32f2f; } .dts-state.err { color: #c62828; }
+.dts-legend { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.dts-l { display: inline-block; width: 18px; border-top: 2px dashed #9aa7b5; margin-left: 6px; }
+.dts-l.threshold { border-top-color: #e08a00; }
+.dts-pose { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.dts-pose span { background: #f4f6f9; border: 1px solid var(--border); border-radius: 14px; padding: 3px 10px; color: var(--muted); font-size: 12px; }
+.dts-pose b { color: #1f2328; font-weight: 500; margin-left: 2px; }
+/* the four joints fill the height left by the pose and the alarms */
+.dts-joints { flex: 1 1 auto; min-height: 300px; display: grid; grid-template-columns: repeat(auto-fit, minmax(max(200px, calc(50% - 10px)), 1fr)); grid-auto-rows: minmax(140px, 1fr); gap: 10px; }
+.dts-g { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px 8px; background: #fbfcfd; transition: background .3s, border-color .3s; }
+.dts-g.alert { border-color: #f0b44c; background: #fff8ec; }
+.dts-g.outside { border-color: #e57373; background: #fdecec; }
+.dts-g-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.dts-g-name { font-weight: 500; }
+.dts-g-val { font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.dts-g.alert .dts-g-val { color: #a35f00; } .dts-g.outside .dts-g-val { color: #c62828; }
+.dts-g-info { font-size: 12px; color: var(--muted); margin-top: 2px; min-height: 16px; }
+.dts-plot { position: relative; flex: 1 1 auto; min-height: 50px; margin-top: 6px; display: flex; padding: 0 30px; }
+.dts-g svg { display: block; width: 100%; flex: 1 1 auto; min-height: 50px; height: auto; }
+.dts-scale { position: absolute; inset: 0; pointer-events: none; }
+.dts-tick { position: absolute; transform: translateY(-50%); font-size: 10px; line-height: 1; padding: 1px 2px; background: #fbfcfd; }
+.dts-tick.l { left: 0; }
+.dts-tick.r { right: 0; }
+.dts-tick.lim { color: #7a8794; }
+.dts-tick.threshold { color: #c67600; font-weight: 600; }
+.dts-section { flex: 0 0 auto; font-weight: 500; padding: 2px 2px 0; }
+.dts-note { font-weight: 400; font-size: 11px; color: #8a8a8a; margin-left: 6px; }
+.dts-alarms { flex: 0 0 auto; }
+.dts-alarms table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.dts-alarms th { text-align: left; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--border); padding: 4px; }
+.dts-alarms td { border-bottom: 1px solid #f0f2f5; padding: 4px; }
+.dts-active { color: #c62828; font-weight: 500; }
+.dts-cleared { color: var(--muted); }
+.dts-empty { color: #8a8a8a; font-size: 12px; padding: 0 2px; }
+/* 1 Dec: gripper, pump, station */
+.dts-pose span.dts-gripper.closed { background: #fff1e0; border-color: #e07b39; }
+.dts-pose span.dts-gripper.closed b { color: #b4540a; font-weight: 700; }
+.dts-pose span.dts-gripper.open b { color: #22693a; }
+.dts-pose span.dts-pump.on { background: #e8f0fe; border-color: #8ab4f8; }
+.dts-pose span.dts-cycle.on { background: #e8f6ed; border-color: #9fd3ae; }

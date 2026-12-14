@@ -1,0 +1,176 @@
+<div class="dtc">
+  <div class="dtc-head">
+    <div class="dtc-id">
+      <div class="dtc-logo"><svg viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="8.5" cy="11" r="1.2" fill="currentColor"/><circle cx="12" cy="11" r="1.2" fill="currentColor"/><circle cx="15.5" cy="11" r="1.2" fill="currentColor"/></svg></div>
+      <div class="dtc-id-txt">
+        <div class="dtc-title">Digital twin assistant</div>
+        <div class="dtc-state"><span class="dtc-dot"></span><span class="dtc-state-txt">connecting…</span></div>
+      </div>
+    </div>
+    <div class="dtc-tools">
+      <label class="dtc-lab" title="The DT read by the chat and by the arm state">DT
+        <select class="dtc-device"></select></label>
+      <select class="dtc-model" title="Model"></select>
+    </div>
+  </div>
+  <div class="dtc-tabs">
+    <button type="button" class="dtc-tab active" data-tab="chat">Chat</button>
+    <button type="button" class="dtc-tab" data-tab="documents">Documents</button>
+    <button type="button" class="dtc-tab" data-tab="points">Points</button>
+    <button type="button" class="dtc-tab" data-tab="steps">Steps</button>
+    <button type="button" class="dtc-tab" data-tab="alarms">Alarms</button>
+  </div>
+
+  <div class="dtc-panel" data-panel="chat">
+    <div class="dtc-drop-msg">Drop the PDFs to attach here</div>
+    <div class="dtc-sub">
+      <button type="button" class="dtc-bridge" title="Bridge between the real arm (USB) and the active DT">
+        <span class="dtc-bridge-led"></span><span class="dtc-bridge-t">Bridge</span></button>
+      <div class="dtc-gripper" title="Gripper of the arm: at once, through the bridge (Open blows, then switches the pump off; Close keeps the pump on)">
+        <span class="dtc-gripper-s"><i></i><span>gripper</span></span>
+        <button type="button" data-a="open">Open</button><button type="button" data-a="close">Close</button>
+      </div>
+      <button type="button" class="dtc-stop" title="Stop the arm of the active DT at once (without going through the model)">
+        <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>Stop</button>
+      <button type="button" class="dtc-new" title="New conversation: forget the earlier questions">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>New</button>
+      <div class="dtc-menu">
+        <button type="button" class="dtc-kebab" title="Options" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+        <div class="dtc-menu-pop hidden" role="menu">
+          <label class="dtc-switch" title="Faster answers: the model does not reason before answering">
+            <input type="checkbox" class="dtc-chk-fast"><span class="dtc-slider"></span>Fast answers</label>
+          <div class="dtc-menu-note">The model answers without reasoning first (Ollama models only).</div>
+        </div>
+      </div>
+    </div>
+    <div class="dtc-msgs">
+      <div class="dtc-welcome">
+        <div class="dtc-b-title">Ask the digital twin, or create one</div>
+        <div class="dtc-b-text">Ask about position, history, alarms and limits: every number comes with its source.
+          No DT yet? Write what you want to create and attach the manuals with the paper clip: the LLM builds it
+          by reading them and, if the documents are not enough, asks you here.</div>
+        <div class="dtc-examples"></div>
+      </div>
+    </div>
+    <form class="dtc-form">
+      <div class="dtc-attachments hidden"></div>
+      <div class="dtc-composer">
+        <button type="button" class="dtc-clip" title="Attach PDFs (manuals, data sheets)"><svg viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <input type="file" class="dtc-file hidden" accept="application/pdf,.pdf" multiple>
+        <textarea class="dtc-input" rows="1" placeholder="Write a question or what you want to create…"></textarea>
+        <button type="button" class="dtc-btn sec dtc-dontknow hidden" title="Answer: I don't know">I don't know</button>
+        <button class="dtc-stop-q hidden" type="button" title="Stop the answer (the question is dropped)"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg></button>
+        <button class="dtc-send" type="submit" title="Ask (Enter)"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <div class="dtc-hint">Enter to send · Shift+Enter for a new line · paper clip or drag the PDFs here to attach them</div>
+    </form>
+  </div>
+
+  <div class="dtc-panel hidden" data-panel="points">
+    <div class="dtc-bar">
+      <div class="dtc-bar-t"><span class="dtc-p-title">Points</span>
+        <span class="dtc-legend"><i class="ok"></i>inside the thresholds <i class="warning"></i>alarm zone <i class="refused"></i>outside the limits</span></div>
+      <div class="dtc-bar-right">
+      <div class="dtc-gripper" title="Gripper of the arm: at once, through the bridge (Open blows, then switches the pump off; Close keeps the pump on)">
+        <span class="dtc-gripper-s"><i></i><span>gripper</span></span>
+        <button type="button" data-a="open">Open</button><button type="button" data-a="close">Close</button>
+      </div>
+      <button type="button" class="dtc-stop dtc-stop-2" title="Stop the arm at once">
+        <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>Stop</button>
+      </div>
+    </div>
+    <div class="dtc-outcome dtc-p-outcome hidden"></div>
+    <div class="dtc-scroll">
+      <div class="dtc-pt-list"></div>
+      <div class="dtc-card dtc-p-form">
+        <div class="dtc-p-form-h">
+          <div class="dtc-card-t">Add or change a point</div>
+          <div class="dtc-seg" role="radiogroup">
+            <label><input type="radio" name="dtc-p-which" value="up" checked><span>Up · above</span></label>
+            <label><input type="radio" name="dtc-p-which" value="down"><span>Down · take / leave</span></label>
+          </div>
+        </div>
+        <div class="dtc-p-row">
+          <input class="dtc-p-name" placeholder="Name, e.g. A" maxlength="20" list="dtc-p-names"><datalist id="dtc-p-names" class="dtc-p-names"></datalist>
+          <button type="button" class="dtc-btn dtc-p-save">Save current pose</button>
+        </div>
+        <div class="dtc-card-s">Move the arm by hand (unlock button on the forearm), then save the pose sent by the bridge. Or type the angles:</div>
+        <div class="dtc-p-row dtc-p-joints">
+          <label><span>J1</span><input type="number" step="0.01" data-j="j1"></label>
+          <label><span>J2</span><input type="number" step="0.01" data-j="j2"></label>
+          <label><span>J3</span><input type="number" step="0.01" data-j="j3"></label>
+          <label><span>J4</span><input type="number" step="0.01" data-j="j4"></label>
+          <button type="button" class="dtc-btn sec dtc-p-write">Save angles</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dtc-panel hidden" data-panel="steps">
+    <div class="dtc-bar">
+      <div class="dtc-bar-t"><span class="dtc-s-title">Steps</span><span class="dtc-s-state"></span></div>
+      <div class="dtc-bar-right">
+      <div class="dtc-gripper" title="Gripper of the arm: at once, through the bridge (Open blows, then switches the pump off; Close keeps the pump on)">
+        <span class="dtc-gripper-s"><i></i><span>gripper</span></span>
+        <button type="button" data-a="open">Open</button><button type="button" data-a="close">Close</button>
+      </div>
+      <button type="button" class="dtc-stop dtc-stop-2" title="Stop the arm at once">
+        <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>Stop</button>
+      </div>
+    </div>
+    <div class="dtc-outcome dtc-s-outcome hidden"></div>
+    <div class="dtc-scroll">
+      <div class="dtc-s-empty dtc-empty hidden">No station or sequence has run yet.<br>
+        <span>Start one from the chat, e.g. "run the station between A and B for 4 cycles".</span></div>
+      <div class="dtc-card dtc-s-card hidden">
+        <div class="dtc-s-meta"></div>
+        <div class="dtc-s-prog"><div class="dtc-s-prog-bar"><i></i></div><span class="dtc-s-prog-t"></span></div>
+        <div class="dtc-s-err hidden"></div>
+        <ol class="dtc-s-list"></ol>
+      </div>
+    </div>
+  </div>
+
+  <div class="dtc-panel hidden" data-panel="alarms">
+    <div class="dtc-bar">
+      <div class="dtc-bar-t"><span class="dtc-a-title">Alarm thresholds</span>
+        <span class="dtc-legend"><i class="ok"></i>normal <i class="warning"></i>alarm zone</span></div>
+    </div>
+    <div class="dtc-outcome dtc-a-outcome hidden"></div>
+    <div class="dtc-scroll">
+      <div class="dtc-al-list"></div>
+      <div class="dtc-card-s dtc-a-note">An alarm opens when the value reaches a threshold. A threshold stays inside the limits of the
+        DT; the change is immediate and the DT records that the operator set it. New alarms: from the chat ("add an alarm on …").</div>
+    </div>
+  </div>
+
+  <div class="dtc-panel hidden" data-panel="documents">
+    <div class="dtc-scroll">
+      <div class="dtc-card">
+        <div class="dtc-card-t">Document collections</div>
+        <div class="dtc-card-s">Every build uses a collection. "Thesis documents" are the five documents of the
+          manufacturer used in the tests and cannot be changed; to upload others create a new collection.</div>
+        <div class="dtc-actions">
+          <select class="dtc-d-collection"></select>
+          <input class="dtc-d-new" placeholder="name of the new collection">
+          <button type="button" class="dtc-btn sec dtc-d-create">Create</button>
+        </div>
+      </div>
+      <div class="dtc-card">
+        <div class="dtc-card-t dtc-d-title">File</div>
+        <div class="dtc-d-index dtc-card-s"></div>
+        <table class="dtc-tab-file"><thead><tr><th>Document</th><th>Pages</th><th></th></tr></thead><tbody class="dtc-d-file"></tbody></table>
+      </div>
+      <div class="dtc-card dtc-d-upload">
+        <div class="dtc-card-t">Upload PDF</div>
+        <div class="dtc-actions">
+          <input type="file" class="dtc-d-pdf" accept="application/pdf,.pdf" multiple>
+          <input class="dtc-d-tit" placeholder="title (optional, e.g. User Guide V2.3.1)">
+          <button type="button" class="dtc-btn dtc-d-send">Upload</button>
+        </div>
+        <div class="dtc-d-msg dtc-card-s"></div>
+      </div>
+    </div>
+  </div>
+</div>
