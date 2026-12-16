@@ -863,7 +863,7 @@ def make_app(a):
         j = state["job"]
         if j is None:
             return JSONResponse({"state": None})
-        return JSONResponse(j.view(int(request.query_params.get("da", 0) or 0)))
+        return JSONResponse(j.view(int(request.query_params.get("since", 0) or 0)))
 
     async def build_answer_route(request: Request):
         j = state["job"]
