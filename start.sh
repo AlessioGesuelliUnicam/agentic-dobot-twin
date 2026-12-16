@@ -34,23 +34,20 @@ fi
 echo "Bridge service: ready (Bridge button in the chat)"
 
 # First start: an empty database must be created by ThingsBoard (tables and the demo accounts, among them
-# tenant@thingsboard.org), as in the official guide; then the limit of 5 calculated fields per entity is raised
+# tenant@thingsboard.org), as in the official guide
 docker compose up -d postgres
 wait_for "PostgreSQL" 60 docker compose exec -T postgres pg_isready -U postgres -d thingsboard || exit 1
-first_start=""
 if [ -z "$(docker compose exec -T postgres psql -U postgres -d thingsboard -tAc "select to_regclass('public.tb_user')")" ]; then
   echo "--- first start: creating the database of ThingsBoard with the demo accounts (a few minutes)"
   docker compose run --rm -e INSTALL_TB=true -e LOAD_DEMO=true thingsboard-ce || exit 1
-  first_start=1
 fi
 
-docker compose up -d --build
+docker compose up -d --build || { echo "!! ThingsBoard or the chat did not start: is another ThingsBoard using the ports 8080, 1883 or 8765?"; exit 1; }
 echo "--- waiting for ThingsBoard (1-3 minutes the first time)..."
 wait_for "ThingsBoard" 300 curl -sf -o /dev/null http://localhost:8080/login || exit 1
-if [ -n "$first_start" ]; then
-  echo "--- first start: limit of the calculated fields per entity raised to 10 (the twin of the Dobot needs 8)"
-  .venv/bin/python common/raise_cf_limit.py || echo "!! limit not raised: run python common/raise_cf_limit.py"
-fi
+# the twin of the Dobot needs 8 calculated fields per entity: a new ThingsBoard allows 5 (only raised, never lowered)
+.venv/bin/python common/raise_cf_limit.py --at-least 10 >/dev/null || echo "!! limit of the calculated fields not checked: run python common/raise_cf_limit.py"
+echo "Calculated fields per entity: $(.venv/bin/python common/raise_cf_limit.py --show-only 2>/dev/null | tail -1 | sed 's/^ *//')"
 wait_for "chat" 120 curl -sf -o /dev/null http://localhost:8765/status || { docker compose logs --tail 30 chat; exit 1; }
 echo
 echo "Everything on:"

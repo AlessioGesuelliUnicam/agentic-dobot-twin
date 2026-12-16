@@ -7,6 +7,7 @@ name speaks of calculated fields per entity, shows it, and sets it to the new va
     python common/raise_cf_limit.py            # shows the setting and sets it to 10
     python common/raise_cf_limit.py --value 0 # 0 = no limit
     python common/raise_cf_limit.py --show-only
+    python common/raise_cf_limit.py --at-least 10   # start.sh: raises it only if it is lower (0, no limit, stays)
 
 System administrator: TB_SYSADMIN / TB_SYSADMIN_PASS (default: the demo account of ThingsBoard CE).
 """
@@ -23,10 +24,17 @@ USER = os.environ.get("TB_SYSADMIN", "sysadmin@thingsboard.org")
 PASS = os.environ.get("TB_SYSADMIN_PASS", "sysadmin")
 
 
+def needs_raising(current, at_least):
+    """True if the limit is lower than at_least; 0 means no limit, so it is never lower."""
+    current = int(current)
+    return current != 0 and current < at_least
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--value", type=int, default=10)
     p.add_argument("--show-only", action="store_true")
+    p.add_argument("--at-least", type=int, help="change the setting only if it is lower than this (it becomes this)")
     a = p.parse_args()
     c = httpx.Client(base_url=TB_URL, timeout=20, trust_env=False)
     r = c.post("/api/auth/login", json={"username": USER, "password": PASS})
@@ -48,6 +56,11 @@ def main():
                          + ", ".join(k for k in conf if "calculated" in k.lower()))
     if a.show_only:
         return
+    if a.at_least is not None:
+        if not needs_raising(conf[keys[0]], a.at_least):
+            print(f"Nothing to change: {keys[0]} = {conf[keys[0]]}")
+            return
+        a.value = a.at_least
     conf[keys[0]] = a.value
     r = c.post("/api/tenantProfile", json=prof, headers=h)
     r.raise_for_status()

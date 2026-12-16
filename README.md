@@ -52,8 +52,9 @@ Dobot website and put the PDFs in `manuals/` (step 2 below).
     bash start.sh                               # Ollama, ThingsBoard CE 4.3.1.8 and the chat (Docker), bridge service
     python chat/install_widgets.py --home       # dashboard and widgets in ThingsBoard (http://localhost:8080)
 
-The first `bash start.sh` also creates the database of ThingsBoard with its demo accounts (a few minutes) and raises
-the limit of calculated fields per entity from 5 to 10, which the twin of the Dobot needs (`common/raise_cf_limit.py`).
+The first `bash start.sh` also creates the database of ThingsBoard with its demo accounts (a few minutes), and every
+start raises the limit of calculated fields per entity to 10 if it is lower: a new ThingsBoard allows 5, the twin of
+the Dobot needs 8 (`common/raise_cf_limit.py`).
 Then open http://localhost:8080 and log in as the demo tenant (`tenant@thingsboard.org`, the default password of a new
 ThingsBoard CE is in `.env.example`; change it for any use beyond a test). Until a twin exists, the state widget
 says that there is none.
