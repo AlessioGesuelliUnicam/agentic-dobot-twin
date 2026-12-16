@@ -41,18 +41,27 @@ thesis (repeated runs, judgement) are not part of this repository.
 
 The five manufacturer documents are **not** in the repository: download the Dobot Magician User Guide V1.5.1,
 User Manual V1.2.4, ALARM Description V1.0.1, API Description V1.2.2 and Communication Protocol V1.1.5 from the
-Dobot website, put the PDFs in `manuals/` and run `python common/prepare_manuals.py`.
+Dobot website and put the PDFs in `manuals/` (step 2 below).
 
 ## Running it
 
-    python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+    python3.15 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+    python common/prepare_manuals.py            # text of every PDF in manuals/, page by page
     ollama pull qwen3.8:27b && ollama pull bge-m3
     cp .env.example .env
     bash start.sh                               # Ollama, ThingsBoard CE 4.3.1.8 and the chat (Docker), bridge service
     python chat/install_widgets.py --home       # dashboard and widgets in ThingsBoard (http://localhost:8080)
 
-Then, from the chat in the dashboard, ask the model to build the twin of the arm from the documents. To connect the
-arm:
+The first `bash start.sh` also creates the database of ThingsBoard with its demo accounts (a few minutes) and raises
+the limit of calculated fields per entity from 5 to 10, which the twin of the Dobot needs (`common/raise_cf_limit.py`).
+Then open http://localhost:8080 and log in as the demo tenant (`tenant@thingsboard.org`, the default password of a new
+ThingsBoard CE is in `.env.example`; change it for any use beyond a test). Until a twin exists, the state widget
+says that there is none.
+
+From the chat in the dashboard, ask the model to build the twin of the arm (for example *I want to create the Digital
+Twin of the Dobot Magician robotic arm*) and attach the five PDFs: the model proposes a name and the quantities, the
+building agent starts after your confirmation, and its questions (units, conflicting limits) appear in the chat. To
+connect the arm:
 
     python bridge/dobot_bridge.py --device "<name of the twin>" --commands
 

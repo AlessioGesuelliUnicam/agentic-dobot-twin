@@ -1,6 +1,6 @@
 """Page numbers: a quote is checked on the page the model cites, so the printed numbering is used only when it is
 reliable; otherwise the page of the PDF (Festo catalogues, 24 Nov)."""
-from prepare_manuals import numbering_reliable, printed_number
+from prepare_manuals import numbering_reliable, printed_number, title_of
 
 
 def pages(pairs, total=None):
@@ -44,3 +44,9 @@ def test_the_five_dobot_documents_are_reliable():
         pytest.skip("the Dobot documents are not in manuals/ (see common/prepare_manuals.py)")
     assert len(docs) == 5
     assert all(numbering_reliable(d["pages"]) for d in docs)
+
+
+def test_the_five_dobot_documents_get_their_titles_and_others_the_name_of_the_file():
+    assert title_of("manuals/dobot-magician-user-guideV1.5.1.pdf") == "Dobot Magician User Guide V1.5.1"
+    assert title_of("Dobot-Communication-Protocol-V1.1.5.pdf") == "Dobot Magician Communication Protocol V1.1.5"
+    assert title_of("manuals/Festo catalogue.pdf") == "Festo catalogue"

@@ -755,7 +755,7 @@ self.onInit = function () {
                 var es = card.querySelector('.dtc-kc-outcome');
                 es.innerHTML = j.state === 'error' ? '<div class="dtc-err">' + esc(j.error) + '</div>' :
                     (isUpdate ? differences(j.differences || []) : '') + (j.result ? sheetEl(j.result) : '') + (j.answer ? '<div class="dtc-msg llm">' + md(j.answer) + '</div>' : '') +
-                    (isUpdate ? '' : '<div class="dtc-card-s">To send it the data of the arm, in a terminal in the kit_dobot folder: <code class="cmd">python bridge/dobot_bridge.py --device "' + esc(j.device) + '"</code></div>');
+                    (isUpdate ? '' : '<div class="dtc-card-s">To send it the data of the arm, in a terminal in the folder of the repository: <code class="cmd">python bridge/dobot_bridge.py --device "' + esc(j.device) + '"</code></div>');
                 if (j.state === 'ended' && !card.dataset.used) {
                     card.dataset.used = '1';
                     useDevice(j.device).then(function () { es.insertAdjacentHTML('beforeend', '<div class="ok">From now on the chat and the arm state read this DT.</div>'); scrollDown(); });

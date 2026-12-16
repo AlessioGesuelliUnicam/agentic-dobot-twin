@@ -40,8 +40,14 @@ self.onInit = function () {
         serie[j[0]] = [];
     });
 
+    function findDevice() {   // without ctx.http: a twin that does not exist yet is not an error shown in red
+        var t = localStorage.getItem('jwt_token');
+        return fetch('/api/tenant/devices?deviceName=' + encodeURIComponent(deviceName),
+                     { headers: t ? { 'X-Authorization': 'Bearer ' + t } : {} })
+            .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+    }
     function readDT() {   // device id and, from the attributes written in phase 1, limits and thresholds
-        return api('/api/tenant/devices?deviceName=' + encodeURIComponent(deviceName)).then(function (dev) {
+        return findDevice().then(function (dev) {
             devId = dev.id.id;
             return api('/api/plugins/telemetry/DEVICE/' + devId + '/values/attributes/SERVER_SCOPE');
         }).then(function (attrs) {
@@ -180,7 +186,7 @@ self.onInit = function () {
 
     function start() {
         readDT().then(function () { refresh(); alarms(); })
-            .catch(function () { statusTxt.textContent = 'device "' + deviceName + '" not found'; status.className = 'dts-state err'; });
+            .catch(function () { statusTxt.textContent = 'no twin "' + deviceName + '" yet: create it from the chat'; status.className = 'dts-state err'; });
     }
     // the DT to show is the one chosen in the chat (chat_server.py); without the chat server, the one in the settings
     var chatUrl = (settings.serverUrl || 'http://localhost:8765').replace(/\/$/, '');
