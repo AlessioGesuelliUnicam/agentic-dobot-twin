@@ -65,8 +65,12 @@ def _last_pose(c, dev_id):
     out = {}
     if r.status_code == 200:
         for k, v in r.json().items():
-            if v:
-                out[k] = (int(v[0]["ts"]), float(v[0]["value"]))
+            # 16 Dec 2026: a key that never received data comes back with "value": null (a new twin, before the bridge)
+            if v and v[0].get("value") is not None:
+                try:
+                    out[k] = (int(v[0]["ts"]), float(v[0]["value"]))
+                except (TypeError, ValueError):
+                    pass
     return out
 
 
@@ -241,7 +245,7 @@ def point_save(device, name, which):
     pose = {}
     for k in POSE_KEYS:
         v = (vals.get(k) or [None])[0]
-        if not v or now - int(v["ts"]) > TEACH_FRESH_S * 1000:
+        if not v or v.get("value") is None or now - int(v["ts"]) > TEACH_FRESH_S * 1000:
             raise ValueError("the arm is not sending its pose (is the bridge on?): I cannot save the point")
         pose[k] = round(float(v["value"]), 2)
     a = _attrs(c, dev_id)

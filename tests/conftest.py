@@ -45,7 +45,7 @@ class FakeTB:
         if path.endswith("/values/attributes/SERVER_SCOPE"):
             return FakeResponse(200, [{"key": k, "value": v} for k, v in self.attrs.items()])
         if path.endswith("/values/timeseries"):
-            return FakeResponse(200, {k: [{"ts": ts, "value": str(v)}] for k, (ts, v) in self.pose.items()})
+            return FakeResponse(200, {k: [{"ts": ts, "value": None if v is None else str(v)}] for k, (ts, v) in self.pose.items()})
         if path.startswith("/api/alarm/DEVICE/"):
             return FakeResponse(200, {"data": self.alarms})
         return FakeResponse(404)

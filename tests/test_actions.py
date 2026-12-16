@@ -90,6 +90,15 @@ def test_no_pose_at_all(tb):
         Z.check_move("arm", "j2", 60)
 
 
+def test_a_new_twin_that_never_received_data(tb):
+    """16 Dec 2026, test of the public repository: for a key never received ThingsBoard answers "value": null."""
+    tb.pose = {j: (now_ms(), None) for j in Z.JOINTS}
+    with pytest.raises(ValueError, match="is not sending data"):
+        Z.check_move("arm", "j2", 60)
+    with pytest.raises(ValueError, match="is not sending data"):
+        Z.check_connected("arm")
+
+
 def test_an_unknown_joint(tb):
     with pytest.raises(ValueError, match="j1, j2, j3 or j4"):
         Z.check_move("arm", "j5", 10)
