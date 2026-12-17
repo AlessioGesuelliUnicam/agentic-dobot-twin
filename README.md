@@ -1,7 +1,6 @@
 # kit_dobot: an LLM that builds and uses a Digital Twin of the Dobot Magician in ThingsBoard
 
-Code of the second part of the MSc thesis *Study of LLMs and Agentic AI Adoption in Industrial Digital Twins:
-Integration into a Digital Twin Platform and Use Case Evaluation* (Alessio Gesuelli, University of Camerino, 2026;
+Code of the second part of the MSc thesis *Study of LLM Adoption in Industrial Digital Twins: Integration into a Digital Twin Platform and Use Case Evaluation* (Alessio Gesuelli, University of Camerino, 2026;
 supervisor Fabrizio Fornari, co-supervisor Niccolò Francioni).
 
 A local LLM **builds** the Digital Twin of a Dobot Magician robotic arm in ThingsBoard Community Edition from the
