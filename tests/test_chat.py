@@ -9,15 +9,15 @@ import chat_server as S
     "Ho preparato la proposta: conferma con il pulsante qui sotto.",
     "Proposta pronta, premi **Conferma** per eseguirla.",
     "Trovi la proposta sotto questa risposta.",
-    "I prepared the proposal: confirm it with the button below.",            # 30 Nov: the chat is in English
+    "I prepared the proposal: confirm it with the button below.",            # the chat is in English
     "Proposal ready, press **Confirm** to execute it.",
     "You will find the proposal below this answer.",
-    # 1 Dec: copied from the earlier answers, with no tool called (the pump was not switched off)
+    # copied from the earlier answers, with no tool called (the pump was not switched off)
     "I've prepared a new proposal to switch off the air pump. It has not executed yet — please press the Confirm "
     "button below to run it, or Cancel to discard it.",
     "I\u2019ve prepared a proposal to open the gripper.",
     "Please click the Confirm button to run it.",
-    # 3 Dec: gemma4:26b (Fast), after its sequence was refused by the check of plausibility, with no tool called again
+    # gemma4:26b (Fast), after its sequence was refused by the check of plausibility, with no tool called again
     "I apologize, I made a mistake in the sequence. I have corrected the proposal. If you confirm, the arm will: 1. Go to A (up)",
     "I've updated the sequence: now it goes above A first.",
 ])
@@ -77,7 +77,7 @@ def test_answers_without_a_limit_are_not_caught(answer):
     assert not S.skipped_dt(answer, calls("get_stat"))
 
 
-# ---------------------------------------------------------------- 1 Dec: a change of the DT claimed without the tool
+# ---------------------------------------------------------------- a change of the DT claimed without the tool
 
 @pytest.mark.parametrize("text", [
     "Done. The 5 station quantities have been added to the DT `Dobot Magician (real arm)`:",
@@ -101,7 +101,7 @@ def test_other_answers_are_not_taken_for_a_change(text):
     assert not S.CHANGED.search(text)
 
 
-# 2 Dec, laboratory: a data said to be missing without reading the DT (Q5 of repetitions 2 and 3)
+# laboratory: a data said to be missing without reading the DT (Q5 of repetitions 2 and 3)
 LAB_Q5 = ("I don't have a telemetry key for \"cycle time\" in the Dobot Magician DT. The available keys are x, y, z, r "
           "(pose) and j1, j2, j3, j4 (joint angles).")
 
@@ -120,7 +120,7 @@ def test_the_news_of_the_buttons_stay_in_their_conversation():
 
 
 def test_a_refused_call_is_not_an_action():
-    """3 Dec 2026: the call refused by the checks prepared nothing: the answer is still checked."""
+    """The call refused by the checks prepared nothing: the answer is still checked."""
     refused = [{"tool": "arm_command", "args": {"command": "sequence"}, "ok": False}]
     accepted = [{"tool": "arm_command", "args": {"command": "sequence"}, "ok": True}]
     stopped = [{"tool": "arm_command", "args": {"command": "stop"}, "ok": True}]

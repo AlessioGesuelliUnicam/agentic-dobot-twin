@@ -10,7 +10,7 @@ From the Dobot Magician Communication Protocol V1.1.5 (2019-08-05), in manuals/:
   - GetDeviceVersion: ID 2, returns 3 x uint8 (major, minor, revision) (p. 5, Tables 11-12);
   - GetPose: ID 10, returns 8 x float32: x, y, z, r and the angles of the 4 joints (p. 8, Tables 21-22,
     Program 2).
-Read commands (rw = 0) for the telemetry. Since 24 Nov also a few commands that move or stop the arm, used by the
+Read commands (rw = 0) for the telemetry. Also a few commands that move or stop the arm, used by the
 bridge only when started with --commands and only on request of the chat, after the operator confirmed:
   - SetHOMECmd: ID 31, rw 1, queued, params HOMECmd = uint32 reserved (p. 12, Table 35, Program 4); the default home
     position is (0°, 45°, 45°, 0°) (p. 10);
@@ -20,14 +20,14 @@ bridge only when started with --commands and only on request of the chat, after 
   - SetQueuedCmdStartExec 240, SetQueuedCmdStopExec 241, SetQueuedCmdForceStopExec 242, SetQueuedCmdClear 245,
     all rw 1, not queued, no params (pp. 60-63, Tables 199-210).
 A queued command answers with uint64 queuedCmdIndex (Table 36, Table 102).
-1 Dec 2026, the pneumatic gripper of the pick-and-place station (bridge/station.py):
+The pneumatic gripper of the pick-and-place station (bridge/station.py):
   - SetEndEffectorGripper: ID 63, rw 1, params uint8 isCtrlEnable (1 = air pump on), uint8 isGripped (1 = closed)
     (p. 19, Table 63); GetEndEffectorGripper: ID 63, rw 0, returns the same two bytes (Table 66). Tried on the real
-    arm (firmware 3.7.0) with bridge/gripper_check.py: open, close and pump off work, the state read back matches.
+    arm (firmware 3.7.0): open, close and pump off work, the state read back matches.
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
+_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 import struct
 
 HEADER = b"\xaa\xaa"
@@ -44,10 +44,21 @@ HOME_POSE = (0.0, 45.0, 45.0, 0.0)          # default home position, p. 10
 
 
 def checksum(payload: bytes) -> int:
+    """The checksum of a packet, as defined by the Communication Protocol: the byte that, added to the sum of
+    all the payload bytes, gives 0 modulo 256 (the two's complement of the sum).
+
+    Example from the manual: a payload whose bytes add up to 0x0A gives the checksum 0xF6, because 0x0A +
+    0xF6 = 0x100.
+    """
     return (256 - sum(payload) % 256) % 256
 
 
 def packet(cmd_id: int, params: bytes = b"", rw: int = 0, queued: int = 0) -> bytes:
+    """Build a complete packet for the arm: header 0xAA 0xAA, length, payload, checksum.
+
+    The payload is the command id, one control byte (bit 0 = rw, 1 to write a value, 0 to read it; bit 1 =
+    queued, 1 to put the command in the queue of the arm) and then the parameters.
+    """
     payload = bytes([cmd_id, (rw & 1) | ((queued & 1) << 1)]) + params
     return HEADER + bytes([len(payload)]) + payload + bytes([checksum(payload)])
 
@@ -92,7 +103,7 @@ def get_pose(ser):
 def get_version(ser):
     """Firmware version "major.minor.revision", or None.
 
-    Protocol V1.1.5 p. 5, Table 12: 3 bytes. The arm of the laboratory (1 Dec 2026) answers with 14 bytes
+    Protocol V1.1.5 p. 5, Table 12: 3 bytes. The arm of the laboratory answers with 14 bytes
     (03 07 00 01 00 00 00 00 00 00 03 07 00 00): the first 3 are read as in Table 12, the others are not
     described in that protocol and are ignored."""
     ser.reset_input_buffer()
@@ -121,7 +132,7 @@ def stop(ser):
 
 def home(ser):
     """Homing (SetHOMECmd): the arm goes to the home position stored in its firmware (SetHOMEParams), (0, 45, 45, 0)
-    by default (Protocol p. 10). The arm of the laboratory, 1 Dec 2026: (x 209.7, y 0, z 100, r 0), about J2 3, J3 14."""
+    by default (Protocol p. 10). The arm of the laboratory: (x 209.7, y 0, z 100, r 0), about J2 3, J3 14."""
     command(ser, ID_QUEUE_START)
     return command(ser, ID_HOME, struct.pack("<I", 0), queued=1)
 
@@ -134,7 +145,7 @@ def move_joints(ser, j1, j2, j3, j4, speed=20):
     return command(ser, ID_PTP, struct.pack("<B4f", MOVJ_ANGLE, j1, j2, j3, j4), queued=1)
 
 
-# ---------------------------------------------------------------- the gripper (1 Dec 2026)
+# ---------------------------------------------------------------- the gripper
 
 def set_gripper(ser, pump, closed):
     """SetEndEffectorGripper, not queued (it acts at once): pump on/off, gripper closed/open."""

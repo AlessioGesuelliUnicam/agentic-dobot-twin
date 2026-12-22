@@ -12,7 +12,7 @@ The device default is CHAT_DEVICE in .env (the same the chat reads), else "Dobot
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
+_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 import argparse
 import json
 import os
@@ -33,6 +33,9 @@ WIDGETS = {   # fqn: (folder, name, description)
 
 
 def default_device():
+    """The device shown by the 'Arm state' widget when none is given: CHAT_DEVICE from the .env file,
+    otherwise the device of the real arm.
+    """
     try:
         for line in open(os.path.join(_ROOT, ".env"), encoding="utf-8"):
             if line.startswith("CHAT_DEVICE="):
@@ -43,11 +46,15 @@ def default_device():
 
 
 def read(folder, name):
+    """Read one file (HTML, CSS or JavaScript) of a widget from its folder next to this script."""
     with open(os.path.join(HERE, folder, name), encoding="utf-8") as f:
         return f.read()
 
 
 def widget_config(settings, padding="12px"):
+    """The configuration ThingsBoard needs for a widget placed on a dashboard: no data sources (the widgets
+    read the chat server themselves), no title, white background, the given padding and settings.
+    """
     return {"datasources": [], "showTitle": False, "backgroundColor": "#ffffff", "color": "rgba(0, 0, 0, 0.87)",
             "padding": padding, "dropShadow": True, "enableFullscreen": True, "settings": settings}
 
@@ -122,6 +129,10 @@ def set_home(c, dashboard_id, hide_toolbar=True):
 
 
 def main():
+    """Install the two widgets ('Arm state' and the chat) and the dashboard that holds them side by side;
+    with --home the dashboard becomes the Home page of the tenant, and --remove-home puts back the normal
+    Home.
+    """
     p = argparse.ArgumentParser()
     p.add_argument("--server", default="http://localhost:8765", help="address of chat_server.py")
     p.add_argument("--device", default=default_device(), help="device shown by \"Arm state\"")

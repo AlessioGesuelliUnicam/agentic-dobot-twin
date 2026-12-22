@@ -1,4 +1,4 @@
-"""Grips of the gripper since the last maintenance (laboratory, 2 Dec 2026: the maintenance scenario of the use case).
+"""Grips of the gripper since the last maintenance (laboratory: the maintenance scenario of the use case).
 
 The bridge counts every closing of the gripper that it sees in the state it reads from the arm (open -> closed), whatever
 closed it (the station, a sequence, the Close button), and keeps the count in bridge/maintenance_<device>.json, so that it
@@ -23,6 +23,13 @@ def file_for(device):
 
 class Counter:
     def __init__(self, path=FILE):
+        """Load the counter of the grips from its file, or start from zero if the file does not exist or
+        is not valid.
+
+        self.closed is the last state of the gripper seen; it starts unknown, so the first reading is
+        only remembered and counts no grip. self.changed says that the values must be sent to
+        ThingsBoard.
+        """
         self.path, self.lock = path, threading.Lock()
         try:
             d = json.load(open(path, encoding="utf-8"))
@@ -34,6 +41,9 @@ class Counter:
         self.changed = True           # sent once at the start of the bridge
 
     def _save(self):
+        """Write the counter to its file safely: first to a temporary file, then replace the old one in a
+        single step (os.replace), so that a crash in the middle never leaves a half-written file.
+        """
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"grips": self.grips, "last_maintenance": self.last_maintenance}, f)
@@ -49,6 +59,9 @@ class Counter:
             self.closed = bool(closed)
 
     def reset(self):
+        """Record a maintenance: the grips go back to 0 and the time of the maintenance is saved. Returns
+        how many grips there were before.
+        """
         with self.lock:
             before = self.grips
             self.grips, self.last_maintenance, self.changed = 0, time.strftime("%Y-%m-%d %H:%M:%S"), True
@@ -56,6 +69,10 @@ class Counter:
             return before
 
     def telemetry(self):
+        """The values to send to ThingsBoard, only when they changed since the last time:
+        {"gripper_grips": n, "maintenance_last": time}. Returns an empty dict when nothing changed, so
+        the bridge does not send the same values every second.
+        """
         with self.lock:
             if not self.changed:
                 return {}

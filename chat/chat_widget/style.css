@@ -223,14 +223,14 @@ button.dtc-chip:hover { background: var(--bg); }
 .dtc-bridge-led { width: 8px; height: 8px; border-radius: 50%; background: #b0bec5; }
 .dtc-bridge.on .dtc-bridge-led { background: #2e9d4f; box-shadow: 0 0 0 3px #d9f2e1; }
 .dtc-bridge.error .dtc-bridge-led { background: #c62828; }
-/* 1 Dec: the Fast switch lives in a menu behind the three dots */
+/* the Fast switch lives in a menu behind the three dots */
 .dtc-menu { position: relative; }
 .dtc-kebab { width: 30px; height: 30px; padding: 0; border: none; border-radius: 8px; background: transparent; color: #444; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .dtc-kebab svg { width: 18px; height: 18px; fill: currentColor; }
 .dtc-kebab:hover, .dtc-kebab.open { background: var(--bg); }
 .dtc-menu-pop { position: absolute; right: 0; top: 34px; z-index: 30; min-width: 210px; padding: 10px 12px; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 6px 20px rgba(16, 24, 40, .12); }
 .dtc-menu-note { margin-top: 6px; font-size: 11px; line-height: 1.35; color: var(--muted); }
-/* 1 Dec: Points section */
+/* Points section */
 .dtc-p-pose { font-size: 11px; line-height: 1.4; padding: 3px 6px; border-radius: 6px; display: inline-block; }
 .dtc-p-pose.ok { background: #e8f6ed; color: #22693a; }
 .dtc-p-pose.warning { background: #fff1e0; color: #b4540a; }
@@ -240,11 +240,11 @@ button.dtc-chip:hover { background: var(--bg); }
 .dtc-p-joints label { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
 .dtc-p-joints input { width: 72px; }
 .dtc-p-edit { margin-top: 4px; font-size: 11px; color: var(--blue); background: none; border: none; cursor: pointer; padding: 0; }
-/* 2 Dec: Go to a point (with Confirm) */
+/* Go to a point (with Confirm) */
 .dtc-p-go { margin-top: 4px; margin-left: 8px; font-size: 11px; font-weight: 600; color: var(--blue); background: none; border: none; cursor: pointer; padding: 0; }
 .dtc-p-go-box:empty { display: none; }
 .dtc-p-go-box { margin-bottom: 10px; }
-/* 1 Dec: Steps section */
+/* Steps section */
 .dtc-s-state { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; margin-left: 6px; }
 .dtc-s-state.running { background: #e8f6ed; color: #22693a; }
 .dtc-s-state.done { background: #eef1f5; color: #37474f; }
@@ -253,13 +253,13 @@ button.dtc-chip:hover { background: var(--bg); }
 .dtc-bridge.stale { border-color: #e07b39; background: #fff1e0; color: #b4540a; }
 .dtc-bridge.stale .dtc-bridge-led { background: #e07b39; }
 .dtc-action-steps { margin: 0; padding-left: 22px; font-size: 13px; line-height: 1.55; }
-/* 1 Dec: Alarms section */
+/* Alarms section */
 .dtc-a-cell { display: flex; gap: 6px; align-items: center; }
 .dtc-a-cell input { width: 80px; }
 .dtc-a-cell .dtc-btn { height: 28px; padding: 0 10px; }
 .dtc .dtc-a-source { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
-/* ---------------------------------------------------------------- 2 Dec: Points, Steps and Alarms, new layout */
+/* ---------------------------------------------------------------- Points, Steps and Alarms, new layout */
 .dtc-bar { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 2px 8px; border-bottom: 1px solid var(--border); }
 .dtc-bar-t { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; min-width: 0; font-weight: 500; font-size: 15px; }
 .dtc-legend { display: inline-flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; font-size: 11px; font-weight: 400; color: var(--muted); }
@@ -349,7 +349,7 @@ button.dtc-chip:hover { background: var(--bg); }
 .dtc-al-scale span { position: absolute; top: 0; white-space: nowrap; }
 .dtc-al-scale .e { left: 0; } .dtc-al-scale .e.d { left: auto; right: 0; }
 .dtc-al-scale .s { transform: translateX(-50%); color: #b4540a; font-weight: 600; }
-.dtc-al-scale.two { height: 27px; } .dtc-al-scale .s.low { top: 13px; }   /* 4 Dec: threshold close to a limit */
+.dtc-al-scale.two { height: 27px; } .dtc-al-scale .s.low { top: 13px; }   /* threshold close to a limit */
 .dtc-al-in { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .dtc-al-field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
 .dtc-al-field input { width: 96px; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
@@ -359,7 +359,7 @@ button.dtc-chip:hover { background: var(--bg); }
 .dtc-al-save { margin-left: auto; height: 32px; }
 .dtc-a-note { padding: 0 4px; }
 
-/* 2 Dec: gripper buttons */
+/* gripper buttons */
 .dtc-bar-right { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .dtc-gripper { display: inline-flex; align-items: center; height: 30px; border: 1px solid var(--border); border-radius: 8px; background: #fff; overflow: hidden; font-size: 12px; white-space: nowrap; }
 .dtc-gripper-s { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; color: var(--muted); border-right: 1px solid var(--border); height: 100%; }
@@ -372,7 +372,7 @@ button.dtc-chip:hover { background: var(--bg); }
 .dtc-gripper button.current { background: var(--blue-light); color: var(--blue); font-weight: 600; }
 .dtc-gripper button:disabled { color: #9aa3af; cursor: default; background: none; }
 
-/* 2 Dec: stop the answer */
+/* stop the answer */
 .dtc-stop-q { flex: 0 0 36px; height: 36px; border: 1px solid #e0a0a0; border-radius: 10px; background: #fdf1f1; color: #c62828; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .dtc-stop-q svg { width: 18px; height: 18px; }
 .dtc-stop-q:hover { background: #fbe3e3; }

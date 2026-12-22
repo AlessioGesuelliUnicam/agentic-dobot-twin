@@ -88,7 +88,7 @@ def test_version_of_3_bytes_as_in_table_12():
 
 
 def test_version_of_14_bytes_of_the_real_arm():
-    """1 Dec 2026: the arm of the laboratory answers with 14 bytes; the first 3 are those of Table 12."""
+    """The arm of the laboratory answers with 14 bytes; the first 3 are those of Table 12."""
     raw = bytes.fromhex("0307000100000000000003070000")
     assert P.get_version(FakeSerial(answer(P.ID_DEVICE_VERSION, raw))) == "3.7.0"
 
@@ -119,12 +119,12 @@ def test_angles_outside_the_firmware_limits_never_reach_the_arm(arm, joint, angl
 
 
 def test_firmware_limits_table_3_4_for_j1_j3_and_measured_for_j4():
-    """J1-J3: ALARM Description V1.0.1, p. 7, Table 3.4; J4: measured on the real arm on 1 Dec 2026 (firmware 3.7.0)."""
+    """J1-J3: ALARM Description V1.0.1, p. 7, Table 3.4; J4: measured on the real arm (firmware 3.7.0)."""
     assert BR.FIRMWARE_LIMITS == {"j1": (-90, 90), "j2": (0, 85), "j3": (-10, 90), "j4": (-150, 150)}
 
 
 def test_j4_at_100_reaches_the_arm(arm):
-    """1 Dec 2026: J4 at 100 deg was refused by the old limit of Table 3.4; the real arm accepts it."""
+    """J4 at 100 deg was refused by the old limit of Table 3.4; the real arm accepts it."""
     out = BR.handle_command(None, "move_joint", {"joint": "j4", "angle": 100})
     assert out["ok"] and arm == [((10.0, 45.0, 45.0, 100.0), BR.SPEED)]
 
@@ -140,4 +140,4 @@ def test_stop_home_and_unknown(arm):
     assert out["ok"] and "air pump off" in out["message"]
     assert BR.handle_command(None, "home", {})["ok"]
     assert not BR.handle_command(None, "off", {})["ok"]
-    assert arm == ["stop", ("gripper", False, False), "home"]          # 1 Dec: the stop also switches the pump off
+    assert arm == ["stop", ("gripper", False, False), "home"]          # the stop also switches the pump off

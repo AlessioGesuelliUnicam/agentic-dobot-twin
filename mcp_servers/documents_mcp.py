@@ -8,7 +8,7 @@ title of the document and the page, so that the LLM can cite the source of each 
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
+_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 import re
 
 from mcp.server.mcpserver import MCPServer
@@ -23,6 +23,9 @@ _cite = R.cite
 
 
 def _show(p):
+    """Format one page for the model: a first line with the source to cite, then the text of the page with
+    the spaces tidied up, cut at MAX_CHARS characters ('[...]' shows that it was cut).
+    """
     text = re.sub(r"[ \t]+", " ", p["text"]).strip()
     cut = " [...]" if len(text) > MAX_CHARS else ""
     return f"[Source: {_cite(p)}]\n{text[:MAX_CHARS]}{cut}"

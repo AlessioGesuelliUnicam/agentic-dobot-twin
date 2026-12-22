@@ -54,7 +54,7 @@ services:
     environment:
       TB_URL: http://thingsboard-ce:8080
       OLLAMA_URL: http://host.docker.internal:11434
-      BRIDGE_URL: http://host.docker.internal:8766   # bridge/bridge_service.py on the Mac (1 Dec)
+      BRIDGE_URL: http://host.docker.internal:8766   # bridge/bridge_service.py on the Mac
       TZ: Europe/Rome   # Italian time in the steps of the build and in the names of the files
     command: ["sh", "-c", "python chat/chat_server.py --host 0.0.0.0 --ds4 --ds4-url http://host.docker.internal:8000 --device \"$${CHAT_DEVICE:-Dobot Magician (real arm)}\""]
     env_file:

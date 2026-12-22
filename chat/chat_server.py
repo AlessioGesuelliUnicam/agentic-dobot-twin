@@ -1,7 +1,7 @@
 """Chat server for the operator: the reading agent (category 2, the LLM reads the DT) behind a small
 HTTP API, used by the chat widget in the ThingsBoard dashboard (install_widgets.py).
 
-The agent is the one of read_agent.py (condition "dt"): same system prompt, same tools (dt_reader_mcp.py and
+The agent is the one of read_agent.py: same system prompt, same tools (dt_reader_mcp.py and
 documents_mcp.py), same model settings. Two differences, only here: the widget sends back the last 4 questions
 and answers, so the operator can ask follow-up questions ("New conversation" in the widget starts again), and
 the alarms carry a note that their times are processing times (DT_ALARM_TIME_NOTE). The MCP servers are
@@ -24,7 +24,7 @@ API (http://localhost:8765):
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
+_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 import argparse
 import asyncio
 import json
@@ -49,10 +49,10 @@ from starlette.routing import Route
 import actions as Z
 import build_job as K
 from build_agent import Backend, to_tool
-from read_agent import COMMON, TZ, WITH_DT, ask, system_prompt
+from read_agent import COMMON, TZ, WITH_DT, ask
 
 LOG = os.path.join("results", "chat_log.jsonl")
-# 1 Dec 2026: the service on the Mac that starts the bridge (bridge/bridge_service.py); from Docker it is at
+# the service on the Mac that starts the bridge (bridge/bridge_service.py); from Docker it is at
 # host.docker.internal (BRIDGE_URL in docker-compose.yml), its token is in kit_dobot/.bridge_token
 BRIDGE_URL = os.environ.get("BRIDGE_URL", "http://127.0.0.1:8766")
 BRIDGE_TOKEN = os.path.join(_ROOT, ".bridge_token")
@@ -62,8 +62,8 @@ CHAT_RULES = (" The times of the alarms are the times at which ThingsBoard proce
               "in the telemetry with the tools (get_alarm_rules for the threshold, then get_crossings for the moments the quantity passed it; an alarm still active comes from the last passage beyond the threshold: above for a maximum alarm, below for a minimum one), even if "
               "the conversation already contains an alarm time.")
 MAX_TURNS = 4                         # earlier questions and answers sent back to the model
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai"   # 2 Dec: Gemini API, OpenAI compatibility
-MAX_SAME = 3                          # 2 Dec: the same tool call with the same arguments, at most 3 times per answer
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai"   # Gemini API, OpenAI compatibility
+MAX_SAME = 3                          # the same tool call with the same arguments, at most 3 times per answer
 # Building a DT from the conversation (category 1 in the chat): the chat model fills these parameters from what the
 # operator wrote and the documents attached, and the server starts the agent of phase 1 (build_job.py).
 BUILD_RULES = (" Besides reading, you can do these things, each with its tool: create a NEW DT with create_dt; "
@@ -127,9 +127,9 @@ UPDATE_TOOL = {"type": "function", "function": {
 
 
 # Italian is recognised too: the operator, or a model, may write in Italian
-# 1 Dec: also "I've prepared a new proposal ... press the Confirm button below" (copied from the earlier answers
+# also "I've prepared a new proposal ... press the Confirm button below" (copied from the earlier answers
 # without calling the tool: the pump was not switched off)
-# 3 Dec: gemma4:26b (Fast) had its sequence refused by the check of plausibility, then answered "I have corrected the
+# gemma4:26b (Fast) had its sequence refused by the check of plausibility, then answered "I have corrected the
 # proposal. If you confirm, the arm will: ..." without calling the tool again: no button. Also these words now, and a
 # refused call no longer counts as an action (acted_ok).
 PROMISE = re.compile(r"(?i)i(?:'ve|\u2019ve| have)? prepared (?:the|a|an)(?: new)? proposal|proposal (?:is )?ready|"
@@ -139,7 +139,7 @@ PROMISE = re.compile(r"(?i)i(?:'ve|\u2019ve| have)? prepared (?:the|a|an)(?: new
                      r"confirm (?:it )?below|below (?:this|my) answer|"
                      r"ho preparato (?:la|una) proposta|proposta pronta|con il pulsante|pulsante \**conferma|"
                      r"premi \**conferma|conferma(?:re)? (?:qui )?sotto|sotto (?:questa|la mia) risposta")
-# 1 Dec: after "Shall I proceed?" and "yes, proceed" the model answered "Done. The 5 station quantities have been added
+# after "Shall I proceed?" and "yes, proceed" the model answered "Done. The 5 station quantities have been added
 # to the DT" with no tool called: nothing had changed. An answer that says the DT was changed, with neither create_dt
 # nor update_dt called, is sent back once, like a promised proposal.
 CHANGED = re.compile(r"(?i)\b(?:have|has) been (?:added|updated|changed|set|written|recorded|removed)\b|"
@@ -154,7 +154,7 @@ CHECK_PROMISE = ("[Check of the chat: in your answer you speak of a proposal or 
                  "called neither alarm_action nor arm_command, so the operator sees no button and "
                  "nothing was prepared. If the operator asked for an action, call the right tool now and then "
                  "answer; otherwise write the answer again without speaking of proposals or buttons.]")
-# 25 Nov: inkling-2-mini (think off) answered "j4: ±150° (User Manual p. 17)" from the manual alone, without reading the
+# inkling-2-mini (think off) answered "j4: ±150° (User Manual p. 17)" from the manual alone, without reading the
 # DT, which says the limit is not documented because the documents disagree. If an answer states a limit or a range
 # and no tool that reads the limits of the DT was called, the model is sent back once to read them.
 NUM = r"[-−+]?\d+(?:[.,]\d+)?\s*(?:°|degrees?|deg|gradi|mm)"
@@ -170,7 +170,7 @@ CHECK_DT = ("[Check of the chat: in your answer you give a limit or a range of m
             "tell the operator.]")
 
 
-# 2 Dec 2026, laboratory: "I don't have a telemetry key for cycle time in the DT. The available keys are x, y, z, r and
+# laboratory: "I don't have a telemetry key for cycle time in the DT. The available keys are x, y, z, r and
 # j1-j4" with no tool called (the key cycle_time_s exists). An answer that says some data is not in the DT, given
 # without reading the DT in that answer, is sent back once.
 ABSENT = re.compile(
@@ -185,7 +185,7 @@ CHECK_ABSENT = ("[Check of the chat: your answer says that some data is not in t
 
 
 def acted_ok(calls):
-    """True when an action tool was called and accepted (a proposal was made, or the stop executed). 3 Dec 2026: a call
+    """True when an action tool was called and accepted (a proposal was made, or the stop executed). A call
     refused by the checks prepares nothing, so an answer that speaks of a proposal after it must be checked too."""
     return any(c["tool"] in ("alarm_action", "arm_command") and c.get("ok") for c in calls)
 
@@ -197,7 +197,7 @@ def claimed_absent(answer, calls):
 
 def news_for(history, happened):
     """What the buttons did since the last answer, for the model: only inside the same conversation.
-    2 Dec 2026: a new conversation (New) knows nothing of the proposals of the earlier one; the note on a proposal
+    A new conversation (New) knows nothing of the proposals of the earlier one; the note on a proposal
     cancelled in the previous conversation made the model answer about it instead of the request (found in tests where
     every proposal is cancelled by a script)."""
     return list(happened) if history else []
@@ -208,7 +208,7 @@ def skipped_dt(answer, calls):
     return bool(answer and LIMIT_STATED.search(answer)) and not any(c["tool"] in DT_LIMITS for c in calls)
 
 
-# 2 Dec: the named points of the station are in the DT (attribute station_points) but no reading tool showed them:
+# the named points of the station are in the DT (attribute station_points) but no reading tool showed them:
 # "Is the point B up inside the alarm thresholds?" was answered "I don't have the coordinates of point B"
 POINTS_TOOL = {"type": "function", "function": {
     "name": "list_points",
@@ -293,7 +293,7 @@ async def available_models(a):
                 out.append({"model": m, "backend": "ollama", "label": f"{m} (Ollama)"})
         except (httpx.HTTPError, ValueError):
             pass
-        # 2 Dec 2026: a model in the cloud, as a reference (Gemini API, free tier): only if the key is in .env
+        # a model in the cloud, as a reference (Gemini API, free tier): only if the key is in .env
         if os.environ.get("GEMINI_API_KEY"):
             for m in [x.strip() for x in os.environ.get("GEMINI_MODELS", "").split(",") if x.strip()]:
                 out.append({"model": m, "backend": "gemini", "label": f"{m} (Google, cloud)"})
@@ -309,19 +309,36 @@ async def available_models(a):
 
 
 def make_app(a):
+    """Build the web application of the chat: the routes called by the widgets of the dashboard, and the
+    state they share.
+
+    state holds the MCP sessions and their tools (started once, in lifespan), the clients of the model
+    servers (one per model and mode), a lock so that only one question runs at a time (the model runs on
+    this Mac), and the build in progress, if any. The routes are grouped below by what they serve: the
+    questions, the DT shown, the documents, the build, the actions and the bridge.
+    """
     state = {"sessions": {}, "tools": [], "backends": {}, "lock": asyncio.Lock(), "job": None}
 
     def building():
+        """True while a build of a DT is running or waiting for an answer of the operator: questions and
+        a second build are refused meanwhile.
+        """
         j = state["job"]
         return j is not None and j.state in ("running", "waiting")
 
     def backend_for(model, kind, fast=False):
+        """The client of the model server for one model, made the first time and then reused.
+
+        There is one client per (server, model, fast): with fast the reasoning is switched off (think
+        off), and the chat asks for fast only with Ollama models. Gemini goes through its
+        OpenAI-compatible endpoint, with the key from .env, and always reasons.
+        """
         key = (kind, model, fast)
         if key not in state["backends"]:
             ns = argparse.Namespace(**vars(a))
             ns.model, ns.backend = model, kind
             ns.base_url = a.ollama_url if kind == "ollama" else a.ds4_url
-            if kind == "gemini":      # 2 Dec: the OpenAI-compatible endpoint of the Gemini API, with the key of .env
+            if kind == "gemini":      # the OpenAI-compatible endpoint of the Gemini API, with the key of .env
                 ns.backend, ns.base_url = "openai", GEMINI_URL
                 ns.chat_url, ns.api_key, ns.no_seed = GEMINI_URL + "/chat/completions", os.environ.get("GEMINI_API_KEY"), True
                 fast = False          # the reasoning of the Gemini 3 models cannot be switched off
@@ -332,6 +349,10 @@ def make_app(a):
 
     @asynccontextmanager
     async def lifespan(app):
+        """What runs when the server starts and stops: start the two MCP servers (twin reader and
+        documents) as child processes, collect their tools, and print the models available. The
+        servers stay open until the chat server stops.
+        """
         env = {**os.environ, "SEARCH_MODE": a.search_mode, "EMBED_MODEL": a.embed,
                "DT_ALARM_TIME_NOTE": "1"}   # alarm times are processing times: say so (chat only)
         async with AsyncExitStack() as stack:
@@ -350,23 +371,32 @@ def make_app(a):
             yield
 
     async def home(request: Request):
+        """The page at the address of the server: a short note that the chat is used from the ThingsBoard
+        dashboard.
+        """
         return HTMLResponse("<p style='font-family:sans-serif'>Chat server on "
                             f"(default model {a.model}, device '{a.device}'). The chat is used from the dashboard "
                             "<b>Dobot Magician - assistant</b> of <a href='http://localhost:8080'>ThingsBoard</a>; "
                             "here there are only <a href='/status'>/status</a>, <a href='/models'>/models</a> and POST /ask.</p>")
 
     async def status_route(request: Request):
+        """GET /status: model and device in use, the tools, whether a question is running and the state
+        of the build.
+        """
         return JSONResponse({"model": a.model, "backend": a.backend, "device": a.device,
                              "tools": [t["function"]["name"] for t in state["tools"]],
                              "busy": state["lock"].locked(),
                              "build": state["job"].state if state["job"] else None})
 
     async def models_route(request: Request):
+        """GET /models: the default model and the models available now (Ollama, and DwarfStar if it is
+        on).
+        """
         return JSONResponse({"default": {"model": a.model, "backend": a.backend},
                              "models": await available_models(a)})
 
     async def ask_route(request: Request):
-        """2 Dec: the question runs as a task that the operator can stop (/ask/stop); proposals made by a stopped
+        """The question runs as a task that the operator can stop (/ask/stop); proposals made by a stopped
         question are withdrawn, and the stop is written in the log."""
         if state.get("turn") and not state["turn"].done():
             return JSONResponse({"error": "a question is already being answered: wait or stop it"}, status_code=409)
@@ -392,7 +422,7 @@ def make_app(a):
             state["turn"] = None
 
     async def stop_question_route(request: Request):
-        """2 Dec: the Stop of the chat box: the question being answered is stopped. The request to the model server is
+        """The Stop of the chat box: the question being answered is stopped. The request to the model server is
         closed (Ollama then stops generating), the clients are made again at the next question."""
         task = state.get("turn")
         if not task or task.done():
@@ -408,6 +438,15 @@ def make_app(a):
         return JSONResponse({"ok": True, "message": "question stopped"})
 
     async def _ask(request: Request):
+        """Answer one question of the chat (POST /ask).
+
+        Steps: check the request (no build running, question not empty or too long); rebuild the
+        conversation from the history kept by the widget; choose model and mode; write the system
+        prompt; define the local tools of the chat (build, update, points, alarms, arm); run the agent
+        loop; check the answer for four known mistakes and, if one is found, let the model answer
+        again; keep only the last proposal to the arm; write the question, the answer and every call
+        in the log.
+        """
         try:
             body = await request.json()
         except ValueError:
@@ -428,7 +467,7 @@ def make_app(a):
                 history += [{"role": "user", "content": str(turn["question"])[:2000]},
                             {"role": "assistant", "content": str(turn["answer"])[:3000]}]
         model, kind = body.get("model") or a.model, body.get("backend") or a.backend
-        # 3 Dec 2026: Fast (no reasoning) exists only for the models of Ollama: DwarfStar does not receive the option
+        # Fast (no reasoning) exists only for the models of Ollama: DwarfStar does not receive the option
         # and the reasoning of Gemini 3 cannot be switched off. The answer and the log say what was really used.
         fast = bool(body.get("fast")) and kind == "ollama"
         if (model, kind) != (a.model, a.backend):
@@ -440,10 +479,10 @@ def make_app(a):
             timing = []      # per turn of the model: Ollama times and seconds in the tools
             # the current time goes at the start of the question, not in the system prompt: the system prompt
             # and the tools stay the same from one question to the next, so Ollama reuses what it has already
-            # read instead of reading them again (17 Nov: 14 s of the first turn); the tests keep it in the prompt
+            # read instead of reading them again (14 s of the first turn); the tests keep it in the prompt
             now = datetime.now(TZ).strftime("%H:%M on %d/%m/%Y")
             # in the chat the model can also start a build (create_dt): the rule "never change data" of the tests
-            # becomes "never change what exists" (17 Nov: with the rule of the tests the model refused to build)
+            # becomes "never change what exists" (with the rule of the tests the model refused to build)
             system = (COMMON.replace("It is now {now} (Italian time).",
                                      "The current time (Italian time) is written at the start of the question.")
                       .replace("Never change data or configurations.",
@@ -455,6 +494,10 @@ def make_app(a):
             started = {}
 
             def create_dt(args):
+                """Local tool create_dt: start a build of a new DT with the documents attached in
+                the conversation (or the thesis documents), after checking the parameters. The
+                build runs in the background and the chat shows its steps.
+                """
                 coll = K.THESIS[0] if args.get("thesis_documents") or not attached else attached
                 params = {"device": args.get("device"), "request": args.get("request") or q,
                           "quantities": ", ".join(args.get("quantities") or []) if isinstance(args.get("quantities"), list)
@@ -473,6 +516,9 @@ def make_app(a):
                         "will answer the agent's questions. Tell them in one or two sentences.")
 
             def update_dt(args):
+                """Local tool update_dt: start an update of the DT of the device, with the same
+                checks as a build. At the end the chat shows what changed.
+                """
                 coll = K.THESIS[0] if args.get("thesis_documents") or not attached else attached
                 lst = lambda v: ", ".join(v) if isinstance(v, list) else str(v or "")  # noqa: E731
                 params = {"device": args.get("device") or a.device, "request": args.get("request") or q,
@@ -491,6 +537,10 @@ def make_app(a):
             proposed = []
 
             def alarm_action(args):
+                """Local tool alarm_action: propose to acknowledge or clear an active alarm. The
+                proposal appears under the answer with Confirm and Cancel; nothing is done
+                until the click.
+                """
                 try:
                     act = Z.propose_alarm(a.device, str(args.get("alarm") or ""), args.get("action"))
                 except (ValueError, SystemExit) as e:
@@ -499,9 +549,17 @@ def make_app(a):
                 return (f"Proposal ready: «{act['description']}». The operator sees it below your answer with the "
                         "Confirm and Cancel buttons: it is NOT done yet. Tell them in one sentence.")
 
-            refused = {}          # 1 Dec: refused arm_command calls of this answer (19 identical retries on 1 Dec)
+            refused = {}          # refused arm_command calls of this answer (once there were 19 identical retries)
 
             def arm_command(args):
+                """Local tool arm_command: propose a movement of the arm, or stop it at once.
+
+                Stop is executed immediately, everything else becomes a proposal checked
+                against the DT (actions.propose_arm). If the model repeats exactly a call that
+                was refused, it is not tried again: the answer reminds the model of the
+                refusal, and at the third identical call tells it to stop trying and explain
+                to the operator why.
+                """
                 cmd = args.get("command")
                 key = json.dumps(args, sort_keys=True, ensure_ascii=False)
                 if key in refused:
@@ -527,7 +585,7 @@ def make_app(a):
                     refused[key] = {"n": 1, "err": str(e)}
                     return f"ERROR: {e}"
                 proposed.append(act)
-                if act["data"].get("steps_text"):    # 1 Dec: a sentence, then the steps as a numbered list
+                if act["data"].get("steps_text"):    # a sentence, then the steps as a numbered list
                     steps_md = "\n".join(f"{i}. {t}" for i, t in enumerate(act["data"]["steps_text"], 1))
                     warn = (f" Then tell them the warning: {act['data']['warning']}." if act["data"].get("warning") else "")
                     return (f"Proposal ready: «{act['description']}». The operator sees it below your answer with the Confirm "
@@ -540,6 +598,8 @@ def make_app(a):
                 return (f"Proposal ready: «{act['description']}». The operator sees it below your answer with the "
                         "Confirm and Cancel buttons: the arm has NOT moved yet. Tell them in one sentence.")
 
+            # The message the model receives: the time, the question, and notes on what the operator did with the
+            # buttons and on the documents attached.
             text = f"[It is now {now}.] {q}"
             happened = news_for(history, Z.news())
             if happened:          # the buttons act outside the conversation: the model must know what they did
@@ -552,6 +612,9 @@ def make_app(a):
             elif attached:
                 text += f"\n[In the conversation the operator attached some documents (collection '{attached}')]"
             def list_points(args):
+                """Local tool list_points: the points of the station saved in the DT, each with
+                its angles and whether it is inside the alarm thresholds.
+                """
                 rows = Z.points_list(a.device)
                 if not rows:
                     return "No point is saved in the DT of this device."
@@ -567,14 +630,20 @@ def make_app(a):
                                    + f" -> {p['state']}")
                 return ("Points of the DT (attribute station_points; 'ok' = inside the alarm thresholds):\n"
                         + "\n".join(out))
+            # Besides the MCP tools (twin and documents) the model gets the local tools of the chat, answered by the
+            # functions defined above inside this server.
             tools = state["tools"] + [BUILD_TOOL, UPDATE_TOOL, POINTS_TOOL] + ACTION_TOOLS
             local = {"create_dt": create_dt, "update_dt": update_dt, "list_points": list_points,
                      "alarm_action": alarm_action, "arm_command": arm_command}
             answer, calls, sec = await ask(backend_for(model, kind, fast), state["sessions"], tools, system, text,
                                            a.max_rounds, history, timing, local=local, max_same=MAX_SAME)
+            # Checks on the answer before the operator sees it. Each one looks for a known mistake: an action
+            # promised but not prepared, a DT said to be changed without a build, a limit given without reading the
+            # DT, a data said to be missing without reading the DT. If one is found the model gets a note and
+            # answers again, and only the new answer is shown.
             acted = acted_ok(calls)
             if not acted and PROMISE.search(answer or ""):
-                # 24 Nov: "Ho preparato la proposta… conferma con il pulsante" with no tool called, so no button:
+                # "Ho preparato la proposta… conferma con il pulsante" with no tool called, so no button:
                 # the model is told and answers again, before the operator sees the first answer
                 print("[chat] the answer promises an action without having prepared it: I have it corrected")
                 again = history + [{"role": "user", "content": text}, {"role": "assistant", "content": answer}]
@@ -601,13 +670,13 @@ def make_app(a):
                 answer, calls2, sec2 = await ask(backend_for(model, kind, fast), state["sessions"], tools, system,
                                                  CHECK_ABSENT, a.max_rounds, again, timing, local=local, max_same=MAX_SAME)
                 calls, sec = calls + calls2, sec + sec2
-        # 1 Dec: one proposal to the arm per answer. The model proposed a transfer A->B and then the 2 cycles asked:
+        # one proposal to the arm per answer. The model proposed a transfer A->B and then the 2 cycles asked:
         # two cards for one request. Only the last proposal to the arm stays, the earlier ones are discarded.
         arm = [x for x in proposed if x["kind"] == "arm"]
         for x in arm[:-1]:
             Z.discard(x["id"], "replaced by a later proposal of the same answer")
             proposed.remove(x)
-        for x in proposed:          # 1 Dec: the time to confirm starts now, when the operator sees the proposal
+        for x in proposed:          # the time to confirm starts now, when the operator sees the proposal
             Z.shown(x["id"])
         out = {"answer": answer, "seconds": round(sec, 1), "model": model, "fast": fast,
                "calls": [{"tool": c["tool"], "args": {k: v for k, v in c["args"].items() if k != "device"},
@@ -625,6 +694,9 @@ def make_app(a):
 
     # ------------------------------------------------ the DT the chat and the arm status read
     async def devices_route(request: Request):
+        """GET /devices: the devices of ThingsBoard the chat can read (those in the trash excluded) and
+        the one active now.
+        """
         import thingsboard as C
         try:
             r = C.client().get("/api/tenant/deviceInfos", params={"pageSize": 200, "page": 0,
@@ -637,6 +709,7 @@ def make_app(a):
         return JSONResponse({"active": a.device, "devices": names})
 
     async def choose_device_route(request: Request):
+        """POST /device: change the device whose DT the chat reads."""
         body = await request.json()
         name = str(body.get("device") or "").strip()
         if not name:
@@ -647,6 +720,7 @@ def make_app(a):
 
     # ------------------------------------------------ documents uploaded from the chat
     async def collections_route(request: Request):
+        """/collections: GET lists the collections of documents, POST creates a new, empty one."""
         if request.method == "POST":
             body = await request.json()
             try:
@@ -656,6 +730,9 @@ def make_app(a):
         return JSONResponse({"collections": K.collections()})
 
     async def upload_route(request: Request):
+        """POST /collections/upload: add a PDF (at most 60 MB) to a collection; the text is extracted and
+        the collection is indexed in the background.
+        """
         q = request.query_params
         data = await request.body()
         if len(data) > 60 * 1024 * 1024:
@@ -668,6 +745,9 @@ def make_app(a):
         return JSONResponse(out)
 
     async def pdf(request: Request):
+        """GET /collections/pdf: open a PDF of a collection in the browser (the 'open' link of the list
+        of documents).
+        """
         q = request.query_params
         folder = K.folder_of(q.get("collection", ""))
         name = os.path.basename(q.get("file", ""))
@@ -681,20 +761,24 @@ def make_app(a):
     # ------------------------------------------------ building a DT from the chat (category 1)
     # ------------------------------------------------ actions: the click of the operator (actions.py)
     async def action_route(request: Request):
+        """POST /action: the click of the operator on Confirm or Cancel of a proposal. The proposal is
+        checked again and only then executed (actions.confirm).
+        """
         body = await request.json()
         ok, msg = await asyncio.to_thread(Z.confirm, str(body.get("id") or ""), bool(body.get("confirm")))
         print(f"[chat] action {body.get('id')} {'confirmed' if body.get('confirm') else 'cancelled'}: {msg}")
         return JSONResponse({"ok": ok, "message": msg})
 
     async def stop(request: Request):
-        """The Stop button of the widget: straight to the bridge, without the model (24 Nov: "stop the arm" typed
+        """The Stop button of the widget: straight to the bridge, without the model ("stop the arm" typed
         through the model took 31.6 s, too long for a stop)."""
         ok, msg = await asyncio.to_thread(Z.execute_now, a.device, "stop", "button")
         print(f"[chat] stop from the button: {msg}")
         return JSONResponse({"ok": ok, "message": msg})
 
-    # ------------------------------------------------ 1 Dec: the named points of the station, in the DT
+    # ------------------------------------------------ the named points of the station, in the DT
     async def points_route(request: Request):
+        """GET /points: the points of the station saved in the DT, for the Points tab."""
         try:
             rows = await asyncio.to_thread(Z.points_list, a.device)
         except (ValueError, Exception) as e:  # noqa: BLE001
@@ -702,6 +786,10 @@ def make_app(a):
         return JSONResponse({"device": a.device, "points": rows})
 
     async def points_action_route(request: Request):
+        """POST /points/action: the buttons of the Points tab. save stores the current pose as a point,
+        write stores angles typed by hand, delete removes a point, go moves the arm there at once (the
+        click is the command, with the same checks of the DT and of the bridge).
+        """
         try:
             body = await request.json()
         except ValueError:
@@ -717,7 +805,7 @@ def make_app(a):
                 await asyncio.to_thread(Z.point_delete, a.device, str(body.get("name") or ""))
                 return JSONResponse({"ok": True, "message": f"deleted {body.get('name')}"})
             if body.get("action") == "go":
-                # 2 Dec: the Go button of the Points tab. Decision of the author: the click of the operator is the command,
+                # the Go button of the Points tab. Decision of the author: the click of the operator is the command,
                 # executed at once (no model, no second click); the checks of the DT and of the bridge stay the same.
                 act = await asyncio.to_thread(Z.propose_go_point, a.device, str(body.get("name") or ""), body.get("which"))
                 ok, msg = await asyncio.to_thread(Z.confirm, act["id"], True)
@@ -729,7 +817,7 @@ def make_app(a):
         return JSONResponse({"ok": False, "error": "action must be save, write, delete or go"}, status_code=400)
 
     async def alarms_route(request: Request):
-        """1 Dec: the Alarms section: quantities with an alarm threshold, and their change."""
+        """The Alarms section: quantities with an alarm threshold, and their change."""
         if request.method == "GET":
             try:
                 rows = await asyncio.to_thread(Z.alarms_list, a.device)
@@ -750,8 +838,11 @@ def make_app(a):
         return JSONResponse(dict(out, ok=True))
 
     async def job_route(request: Request):
-        """1 Dec: the job of the bridge (station or sequence) for the Steps section: telemetry "job" of the device."""
+        """The job of the bridge (station or sequence) for the Steps section: telemetry "job" of the device."""
         def read():
+            """The last value of the telemetry 'job' of the device (the step of the station or
+            sequence the bridge is doing) and its time.
+            """
             import thingsboard as C
             c = C.client()
             dev = c.get("/api/tenant/devices", params={"deviceName": a.device}).json()
@@ -770,10 +861,13 @@ def make_app(a):
         return JSONResponse({"device": a.device, "job": job, "ts": ts})
 
     async def gripper_route(request: Request):
-        """2 Dec: the gripper buttons (Open / Close / Pump off), always at hand: GET its state (telemetry gripper and
+        """The gripper buttons (Open / Close / Pump off), always at hand: GET its state (telemetry gripper and
         pump, recent only), POST executes at once, without the model (decision of the author), through the bridge."""
         if request.method == "GET":
             def read():
+                """The state of gripper and pump from their last telemetry: True or False if the
+                value is younger than 10 s, None if it is older or missing.
+                """
                 import thingsboard as C
                 c = C.client()
                 dev = c.get("/api/tenant/devices", params={"deviceName": a.device}).json()
@@ -805,8 +899,12 @@ def make_app(a):
         print(f"[chat] gripper {what} from the button: {msg}")
         return JSONResponse({"ok": ok, "message": msg}, status_code=200 if ok else 409)
 
-    # ------------------------------------------------ 1 Dec: start and stop the bridge from the chat
+    # ------------------------------------------------ start and stop the bridge from the chat
     async def _bridge(method, path, body=None):
+        """Call the small service that starts and stops the bridge on this Mac
+        (bridge/bridge_service.py), with the token it writes in .bridge_token when it starts. Returns
+        (HTTP status, JSON); 503 with a message if the service is not on.
+        """
         try:
             with open(BRIDGE_TOKEN, encoding="utf-8") as f:
                 token = f.read().strip()
@@ -821,11 +919,15 @@ def make_app(a):
                                                     "start it with bash start.sh"}
 
     async def bridge_status_route(request: Request):
+        """GET /bridge: whether the bridge is running and on which device."""
         code, j = await _bridge("GET", "/status")
         j["device_chat"] = a.device
         return JSONResponse(j, status_code=200 if code == 200 else code)
 
     async def bridge_action_route(request: Request):
+        """POST /bridge/action: start or stop the bridge. Before the bridge is stopped a stop is sent to
+        its arm, so that the arm does not keep moving without a bridge.
+        """
         try:
             body = await request.json()
         except ValueError:
@@ -848,6 +950,9 @@ def make_app(a):
         return JSONResponse(j, status_code=code)
 
     async def build_route(request: Request):
+        """POST /build: start a build from the form of the chat (no question and no other build may be
+        running).
+        """
         if building():
             return JSONResponse({"error": "a build is already running"}, status_code=409)
         if state["lock"].locked():
@@ -860,12 +965,16 @@ def make_app(a):
         return JSONResponse(state["job"].view())
 
     async def build_status_route(request: Request):
+        """GET /build_status: the state and the new events of the build; while it runs the widget asks
+        again every two seconds.
+        """
         j = state["job"]
         if j is None:
             return JSONResponse({"state": None})
         return JSONResponse(j.view(int(request.query_params.get("since", 0) or 0)))
 
     async def build_answer_route(request: Request):
+        """POST /build_status/answer: the answer of the operator to the question the agent is waiting on."""
         j = state["job"]
         if j is None or j.state != "waiting":
             return JSONResponse({"error": "no question waiting"}, status_code=409)
@@ -873,12 +982,18 @@ def make_app(a):
         return JSONResponse({"ok": True})
 
     async def stop_build_route(request: Request):
+        """POST /build_status/stop: ask the build to stop. It ends at the next step of the agent, or
+        within a second if it is waiting for an answer.
+        """
         j = state["job"]
         if j is not None and building():
             j.stop = True
         return JSONResponse({"ok": True})
 
     async def build_options_route(request: Request):
+        """GET /build_status/options: the default values of the build form (quantities, quantities with
+        limits, margin, collection).
+        """
         return JSONResponse({"quantities": K.DEFAULT_KEYS, "with_limits": K.DEFAULT_LIMITED, "margin": 10,
                              "collection": K.THESIS[0]})
 
@@ -902,6 +1017,9 @@ def make_app(a):
 
 
 def main():
+    """Read the options and start the chat server (uvicorn). By default it listens only on this Mac, because
+    the agent reads ThingsBoard with the tenant account.
+    """
     p = argparse.ArgumentParser()
     p.add_argument("--model", default=os.environ.get("CHAT_MODEL", "qwen3.8:27b"),
                    help="default model (qwen3.8:27b: 60/60 with the DT, 12.7 s per question with Fast)")

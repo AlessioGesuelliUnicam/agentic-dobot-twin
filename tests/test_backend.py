@@ -1,6 +1,6 @@
 """Backend.chat (building/build_agent.py): what happens when the model server answers HTTP 500.
 
-29 Nov: qwen3.8:27b sometimes writes a tool call that Ollama cannot parse ("qwen3.5 tool call parsing failed: XML
+qwen3.8:27b sometimes writes a tool call that Ollama cannot parse ("qwen3.5 tool call parsing failed: XML
 syntax error") and Ollama answers 500. Before, the run stopped; now the turn is asked again, at most MAX_RETRY
 times, with a note that changes the request (at temperature 0 the same request would give the same broken answer).
 """
@@ -97,7 +97,7 @@ def test_the_openai_backend_is_retried_too():
     assert b.retries == 1
 
 
-# 2 Dec: a model in the cloud (Gemini API): the key in the header, no seed, and a 429 waited and asked again
+# a model in the cloud (Gemini API): the key in the header, no seed, and a 429 waited and asked again
 class FakeHTTPHeaders(FakeHTTP):
     def __init__(self, answers):
         super().__init__(answers)

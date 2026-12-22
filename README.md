@@ -19,8 +19,8 @@ physical arm. Everything the model writes or executes passes through determinist
 | Folder | What it does |
 |---|---|
 | `mcp_servers/` | three MCP servers: `dt_builder_mcp.py` writes the twin and checks every source, `dt_reader_mcp.py` reads it and computes in code, `documents_mcp.py` searches the documents (BM25 + bge-m3) |
-| `building/` | the building agent (`build_agent.py`), the export of a twin to JSON and its comparison with a reference |
-| `reading/` | the reading agent (`read_agent.py`), used by the chat, with the questions and the simulated work shift of its command-line mode |
+| `building/` | the building agent (`build_agent.py`) and the export of a twin to JSON |
+| `reading/` | the reading agent (`read_agent.py`), used by the chat |
 | `chat/` | the operator's chat in a ThingsBoard dashboard (server and widgets): building and updating the twin, answers with sources, proposals with Confirm/Cancel; Points, Steps and Alarms tabs |
 | `bridge/` | the arm on USB (Dobot Communication Protocol V1.1.5) to MQTT and back: telemetry, confirmed commands through two-way RPC, a pick-and-place station, sequences, grips since the last maintenance |
 | `common/` | ThingsBoard access, pages of the documents and search |
@@ -64,8 +64,6 @@ building agent starts after your confirmation, and its questions (units, conflic
 connect the arm:
 
     python bridge/dobot_bridge.py --device "<name of the twin>" --commands
-
-`LAB.md` collects the notes on the physical arm (switching on, alarms, points of the station).
 
 ## Tests
 

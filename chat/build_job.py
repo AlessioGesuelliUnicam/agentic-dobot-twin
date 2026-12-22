@@ -11,7 +11,7 @@ The builds are saved in results/chat_builds/.
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
+_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 import argparse
 import asyncio
 import glob
@@ -155,13 +155,16 @@ UNKNOWN = re.compile(r"^\s*(i\s+do\s*n[o']?t\s+know|do\s*n[o']?t\s+know|no\s+ide
 YES = re.compile(r"^\s*(yes|yeah|yep|ok(ay)?|correct|right|exactly|confirmed?|sure|that's\s+right|"
                  r"s[iìí]|esatto|confermo|certo|giusto|corretto|va\s+bene)\b", re.I)
 NO = re.compile(r"^\s*no\b", re.I)
-# 1 Dec 2026: "no unit" began with "no" and was read as "I don't know"; a quantity without unit is "dimensionless"
+# "no unit" began with "no" and was read as "I don't know"; a quantity without unit is "dimensionless"
 NO_UNIT = re.compile(r"^\s*(no\s+units?|none|dimensionless|unitless|without\s+(?:a\s+)?unit|it\s+has\s+no\s+unit|"
                      r"senza\s+unit[àa]|adimensionale|nessuna(?:\s+unit[àa])?)\b", re.I)
 NUMBER = re.compile(r"(±|\+/-)?\s*([-−﹣]?)\s*(?<![\w.])(\d+(?:[.,]\d+)?)(?!\w)")   # not the 4 of j4
 
 
 def _units(text):
+    """The units mentioned in an answer of the operator, recognised by the patterns of UNITS (for example
+    'degrees', 'deg' and '°' all give '°').
+    """
     return [u for u, pats in UNITS if any(re.search(x, text, re.I) for x in pats)]
 
 
@@ -176,7 +179,7 @@ def _numbers(text):
 
 def _without_refs(text):
     """The text without page numbers and versions (p. 23, pp. 15-16, pag. 97, V1.5.1): they are not values.
-    26 Nov: in an answer too ("10 bar, catalogo p. 52" was read as the range 10 ... 52)."""
+    In an answer too ("10 bar, catalogo p. 52" was read as the range 10 ... 52)."""
     t = re.sub(r"\b(?:pp?|pag(?:ina|ine)?|pages?)\.?\s*\d+(?:\s*[-\u2013]\s*\d+)?", " ", text or "", flags=re.I)
     return re.sub(r"\bV?\d+(?:\.\d+){2,}\b|\bV\d+(?:\.\d+)?\b", " ", t)
 
@@ -184,7 +187,7 @@ def _without_refs(text):
 def _proposed_numbers(question):
     """The numbers a question proposes, without page numbers and versions (p. 23, V1.5.1): a "sì" can confirm
     a limit only if the question proposes one number, or one range written as ±90.
-    1 Dec 2026: if the whole question has more numbers, the sentence with the question mark counts ("You mentioned J4
+    If the whole question has more numbers, the sentence with the question mark counts ("You mentioned J4
     limits of -150 to 150 degrees. Is the minimum of j4 -150?": a "yes" was refused, the minimum is -150)."""
     q = _without_refs(question)
     tokens = NUMBER.findall(q)
@@ -197,6 +200,7 @@ def _proposed_numbers(question):
 
 
 def _fmt(v):
+    """A number as short text: 150.0 becomes '150', 12.5 stays '12.5'."""
     return str(int(v)) if v == int(v) else str(v)
 
 
@@ -223,7 +227,7 @@ def interpret(field, answer, question):
             asked = _units(question or "")
             if len(asked) == 1:
                 return asked[0], None
-            # 2 Dec 2026: "Is the unit of gripper_grips: no unit (dimensionless)?" -> "yes" was refused
+            # "Is the unit of gripper_grips: no unit (dimensionless)?" -> "yes" was refused
             if not asked and re.search(r"\b(dimensionless|unitless|no\s+units?|without\s+(?:a\s+)?unit)\b", question or "", re.I):
                 return "dimensionless", None
             return None, "A yes is not enough here: the question does not propose a single unit. Write the unit (for example mm or °)."
@@ -261,14 +265,25 @@ def interpret(field, answer, question):
 # ---------------------------------------------------------------- collections of documents
 
 def _safe(name):
+    """A name made safe for a folder or file name: characters outside letters, digits, '.', '_', '(', ')',
+    '-' and space become '_'.
+    """
     return re.sub(r"[^A-Za-z0-9._() -]+", "_", str(name)).strip(" ._") or "documents"
 
 
 def folder_of(name):
+    """The folder of a collection: manuals/ for the fixed collection of the thesis documents,
+    documents/<name> for the others.
+    """
     return THESIS[1] if name == THESIS[0] else os.path.join(DOCS, _safe(name))
 
 
 def _info(name, folder, fixed):
+    """What the chat shows about one collection: its documents (title, file, number of pages, pages without
+    text, whether the PDF is there) and the state of its index for the search.
+
+    The embedding caches are JSON files in the same folder but have no pages, so they are skipped.
+    """
     files = []
     for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
         try:
@@ -286,6 +301,9 @@ def _info(name, folder, fixed):
 
 
 def collections():
+    """All the collections: first the fixed one of the thesis documents, then the folders in documents/ in
+    alphabetical order.
+    """
     out = [_info(THESIS[0], THESIS[1], True)]
     if os.path.isdir(DOCS):
         out += [_info(d, os.path.join(DOCS, d), False) for d in sorted(os.listdir(DOCS))
@@ -294,6 +312,9 @@ def collections():
 
 
 def new_collection(name):
+    """Create an empty collection (a folder in documents/) and return its safe name. The name of the thesis
+    collection is reserved.
+    """
     name = _safe(name)
     if name == THESIS[0]:
         raise ValueError("name reserved for the thesis documents")
@@ -318,6 +339,7 @@ def add_pdf(name, filename, data, title=""):
         f.write(data)
 
     def drop():          # a file the agent cannot read must not stay in the collection
+        """Remove the PDF and its extracted pages, if they exist."""
         for x in (pdf, js):
             if os.path.exists(x):
                 os.remove(x)
@@ -340,6 +362,9 @@ def add_pdf(name, filename, data, title=""):
 def index(folder, embed=None):
     """Computes in the background the embeddings of the pages of a collection (cached in the folder)."""
     def work():
+        """Compute the embeddings of the pages in a separate process, with the collection as MANUALS_DIR,
+        and record the outcome in _indexing (running, ready or the last line of the error).
+        """
         _indexing[folder] = "running"
         env = {**os.environ, "MANUALS_DIR": os.path.abspath(folder), "SEARCH_MODE": "hybrid",
                "EMBED_MODEL": embed or os.environ.get("EMBED_MODEL", "bge-m3"), "PYTHONPATH": os.path.join(_ROOT, "common")}
@@ -359,6 +384,9 @@ class Job:
     """One build, run in its own thread; the chat reads its events and answers its questions."""
 
     def __init__(self, params):
+        """A new build with the parameters chosen in the chat. The id is the start time; the state starts
+        as 'running'; _event is what wakes up a question waiting for the answer of the operator.
+        """
         self.id = datetime.now().strftime("%Y%m%d%H%M%S")
         self.p, self.state, self.events, self.question = params, "running", [], None
         self.result, self.answer, self.error, self.seconds = None, "", "", 0
@@ -367,10 +395,16 @@ class Job:
         self.started = time.time()
 
     def add(self, **event):
+        """Add one event (a step, a question, an answer, the end) with its time to the list the chat
+        reads.
+        """
         event["time"] = datetime.now().strftime("%H:%M:%S")
         self.events.append(event)
 
     def report(self, event):          # called by the agent after every step
+        """Called by the agent after every step: the step becomes an event of the chat, and if the
+        operator pressed Stop the build ends here, by raising Stop.
+        """
         self.add(**event)
         if self.stop:
             raise Stop()
@@ -396,10 +430,16 @@ class Job:
         return value
 
     def give_answer(self, text):
+        """The answer of the operator arrives from the chat: store it and wake up the question that is
+        waiting (Job.ask).
+        """
         self._answer = text
         self._event.set()
 
     def view(self, since=0):
+        """The state of the build for the chat: the events from number 'since' on (the chat asks only for
+        the new ones), the open question, the result, the differences and the time.
+        """
         return {"id": self.id, "state": self.state, "device": self.p["device"], "question": self.question,
                 "events": self.events[since:], "n_events": len(self.events), "result": self.result,
                 "answer": self.answer, "error": self.error, "differences": self.differences,
@@ -407,6 +447,9 @@ class Job:
 
 
 def _keys(text):
+    """Read the names of the quantities written by the operator (separated by commas or spaces). Every name
+    must be a valid key (letters, digits, '_', not starting with a digit) and no name can be repeated.
+    """
     keys = [k.strip() for k in re.split(r"[,\s]+", text or "") if k.strip()]
     bad = [k for k in keys if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k)]
     if bad:
@@ -472,12 +515,24 @@ def check_update(params):
 
 
 def start(params, chat_args):
+    """Start a build in its own thread and return it at once: the chat follows it by reading its events."""
     job = Job(params)
     threading.Thread(target=_run, args=(job, chat_args), daemon=True).start()
     return job
 
 
 def _run(job, a):
+    """The whole build, run in the thread of the job.
+
+    Steps: prepare the options of the agent as in phase 1 (think left to the default of the model); for an
+    update, export the DT as it is now and give the agent the values already given by the operator; write
+    the system prompt from the request of the chat (build or update); run the agent of phase 1 with the
+    documents of the chosen collection; export the DT, save it in results/chat_builds/ with the
+    differences (for an update) and one line in builds.jsonl.
+
+    If the operator pressed Stop the state becomes 'stopped' and what was already written stays in the DT;
+    any other error is shown in the chat.
+    """
     import export_dt
     import build_agent as F1
     p = job.p
@@ -536,7 +591,7 @@ def _run(job, a):
         job.add(kind="end", text=(f"DT updated, {len(job.differences)} changes" if update else "DT built")
                                    + f" in {round(sec / 60, 1)} minutes, {len(calls)} calls")
     except BaseException as e:  # noqa: BLE001  (also SystemExit from common/thingsboard.py: the chat must show it)
-        # Stop is raised inside the tasks of the MCP client, which wrap it in an ExceptionGroup (20 Nov: Stop
+        # Stop is raised inside the tasks of the MCP client, which wrap it in an ExceptionGroup (Stop
         # ended as "error: ExceptionGroup"): what counts is that the operator asked to stop
         if isinstance(e, Stop) or job.stop:
             job.state = "stopped"
@@ -549,14 +604,24 @@ def _run(job, a):
 
 
 def _operator_class():
+    """Make the operator class of the chat: the Operator of the building agent, with the questions sent to
+    the chat.
+
+    The class is made inside a function because build_agent is imported only when a build starts, so the
+    chat server can start without it.
+    """
     import build_agent as F1
 
     class _ChatOperator(F1.Operator):
         def __init__(self, log, job):
-            super().__init__(None, log)
+            """Every answer comes from the chat, through the job."""
+            super().__init__(log)
             self.job = job
 
         def interactive(self, keys, field, question):
+            """Ask the question in the chat and wait; keep what the operator wrote (the raw text)
+            next to the value read from it.
+            """
             value = self.job.ask(keys, field, question)
             self._raw[field] = self.job.last_raw
             return value
@@ -573,4 +638,5 @@ def _operator_class():
 
 
 def ChatOperator(log, job):  # noqa: N802  (class made on first use: build_agent is imported only when building)
+    """Create the operator of the chat for one job (see _operator_class)."""
     return _operator_class()(log, job)

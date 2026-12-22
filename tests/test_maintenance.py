@@ -1,4 +1,4 @@
-"""2 Dec 2026: grips of the gripper since the last maintenance, kept by the bridge (the maintenance scenario)."""
+"""Grips of the gripper since the last maintenance, kept by the bridge (the maintenance scenario)."""
 import maintenance as M
 import dobot_bridge as BR
 

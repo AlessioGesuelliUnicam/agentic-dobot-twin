@@ -1,4 +1,4 @@
-"""2 Dec 2026: while the model generates, the chat server must keep answering (Stop, Go, gripper), and a question
+"""While the model generates, the chat server must keep answering (Stop, Go, gripper), and a question
 being answered can be stopped. The model call runs in a thread (read_agent.ask)."""
 import asyncio
 import time
@@ -41,7 +41,7 @@ def test_a_question_can_be_stopped():
 
 
 class RepeatingBackend:
-    """A model that asks for the same reading again and again (the trial question of 2 Dec, 11:13)."""
+    """A model that asks for the same reading again and again (a trial question in the laboratory)."""
     def __init__(self):
         self.seen = []
 

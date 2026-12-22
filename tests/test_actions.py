@@ -1,5 +1,5 @@
 """The actions of the chat (chat/actions.py): a joint moves only if the DT has its limits and alarm thresholds, only
-inside the limits (in the alarm zone with a warning, 1 Dec 2026) and only if the arm is sending data; the check is
+inside the limits (in the alarm zone with a warning) and only if the arm is sending data; the check is
 repeated at the click; only stop runs without a click."""
 import time
 
@@ -36,7 +36,7 @@ def test_a_move_inside_the_alarm_thresholds_is_accepted(tb):
     assert (lo, hi) == (10, 75) and warning is None
 
 
-# 1 Dec 2026, decision of the author: between a threshold and its limit (limits included) the move is allowed
+# decision of the author: between a threshold and its limit (limits included) the move is allowed
 # with a warning; beyond the limits of the DT it is refused.
 @pytest.mark.parametrize("angle, alarm, distance", [(75, "j2 near maximum", "10°"), (80, "j2 near maximum", "5°"),
                                                     (85, "j2 near maximum", "0°"), (10, "j2 near minimum", "10°"),
@@ -73,7 +73,7 @@ def test_a_joint_without_limits_in_the_dt_does_not_move(tb):
 
 
 def test_without_alarm_thresholds_the_joint_does_not_move(tb):
-    tb.attrs = {"j2_min": 0, "j2_max": 85}          # 26 Nov: no silent fallback on the bare limits
+    tb.attrs = {"j2_min": 0, "j2_max": 85}          # no silent fallback on the bare limits
     with pytest.raises(ValueError, match="alarm thresholds"):
         Z.check_move("arm", "j2", 60)
 
@@ -91,7 +91,7 @@ def test_no_pose_at_all(tb):
 
 
 def test_a_new_twin_that_never_received_data(tb):
-    """16 Dec 2026, test of the public repository: for a key never received ThingsBoard answers "value": null."""
+    """Test of the public repository: for a key never received ThingsBoard answers "value": null."""
     tb.pose = {j: (now_ms(), None) for j in Z.JOINTS}
     with pytest.raises(ValueError, match="is not sending data"):
         Z.check_move("arm", "j2", 60)
@@ -114,7 +114,7 @@ def test_a_proposal_does_nothing_until_the_click(tb):
 
 
 def test_the_english_names_of_the_model_are_accepted(tb):
-    """30 Nov: the model calls move_joint and acknowledge; the bridge has the same method name."""
+    """The model calls move_joint and acknowledge; the bridge has the same method name."""
     act = Z.propose_arm("arm", "move_joint", "j2", 60)
     ok, _ = Z.confirm(act["id"], True)
     assert ok and rpcs(tb) == ["move_joint"]
@@ -188,7 +188,7 @@ def test_a_joint_missing_from_the_pose(tb):
         Z.propose_arm("arm", "move_joint", "j2", 60)
 
 
-# ---------------------------------------------------------------- 26 Nov: home also needs a connected arm; proposals expire
+# ---------------------------------------------------------------- home also needs a connected arm; proposals expire
 
 def test_home_needs_a_connected_arm(tb):
     tb.pose = {j: (now_ms(Z.FRESH_S + 10), 0.0) for j in Z.JOINTS}
@@ -204,7 +204,7 @@ def test_home_is_checked_again_at_the_click(tb):
 
 
 def test_an_old_proposal_expires_only_if_a_time_limit_is_set(tb, monkeypatch):
-    """1 Dec: no time limit by default (decision of the author); the expiry still works if a limit is set."""
+    """No time limit by default (decision of the author); the expiry still works if a limit is set."""
     act = Z.propose_arm("arm", "move_joint", "j2", 60)
     Z._pending[act["id"]]["created"] -= 3600
     monkeypatch.setattr(Z, "PROPOSAL_TTL_S", 60)
@@ -226,16 +226,9 @@ def test_an_old_proposal_can_still_be_cancelled(tb):
     assert Z.confirm(act["id"], False) == (True, "cancelled")
 
 
-# ---------------------------------------------------------------- 1 Dec 2026: gripper and pick-and-place station
+# ---------------------------------------------------------------- gripper and pick-and-place station
 
 ALL = {f"{j}_{k}": v for j in Z.JOINTS for k, v in (("min", -90), ("max", 90), ("alarm_min", -80), ("alarm_max", 80))}
-
-
-def station_file(tmp_path, monkeypatch, pts):
-    import json
-    p = tmp_path / "station.json"
-    p.write_text(json.dumps({"points": {n: dict(zip(Z.JOINTS, v)) for n, v in pts.items()}}))
-    monkeypatch.setattr(Z, "STATION_FILE", str(p))
 
 
 PTS = {"A_up": [10, 20, 20, 0], "A_down": [10, 30, 40, 0], "B_up": [-10, 20, 20, 0], "B_down": [-10, 30, 40, 0]}
@@ -371,7 +364,7 @@ def test_a_point_can_be_typed(tb):
 
 
 def test_the_gripper_at_an_up_pose_gives_a_warning(tb):
-    """1 Dec: the model proposed "go to A (up); close the gripper; go to B (up); open the gripper": nothing taken."""
+    """The model proposed "go to A (up); close the gripper; go to B (up); open the gripper": nothing taken."""
     tb.attrs = dict(ALL, station_points=dt_points())
     steps = [{"action": "go_to_point", "point": "A", "height": "up"}, {"action": "gripper", "gripper_action": "close"},
              {"action": "go_to_point", "point": "B", "height": "up"}, {"action": "gripper", "gripper_action": "open"}]
@@ -394,7 +387,7 @@ def seq_points(*names):
 
 
 def test_the_round_trip_proposed_by_the_model_on_1_dec_is_sent_back_to_the_model(tb):
-    """1 Dec: "take the object in A, move it to B and release it, then take it again and bring it back to A": the
+    """The request "take the object in A, move it to B and release it, then take it again and bring it back to A": the
     model went down to A without passing above it, and took the object again in A, where it was not."""
     tb.attrs = dict(ALL, station_points=dt_points())
     steps = seq_points("A down", "close", "A up", "B up", "B down", "open", "B up",
@@ -415,7 +408,7 @@ def test_a_correct_round_trip_has_no_warning(tb):
 
 
 
-# ---------------------------------------------------------------- 1 Dec: the Alarms section
+# ---------------------------------------------------------------- the Alarms section
 
 def test_the_alarms_section_lists_the_thresholds(tb):
     tb.attrs = dict(J2, dt_j2={"unit": "°"})
@@ -442,7 +435,7 @@ def test_a_wrong_threshold_is_refused(tb, key, bound, value, text):
         Z.alarm_set("arm", key, bound, value)
 
 
-# 2 Dec: the Go button of the Points tab: a sequence to confirm, "down" passes through "up"
+# the Go button of the Points tab: a sequence to confirm, "down" passes through "up"
 def test_go_to_a_point_is_a_proposal_and_down_passes_above(tb):
     tb.attrs = dict(ALL, station_points=dt_points())
     act = Z.propose_go_point("arm", "B", "down")
@@ -475,7 +468,7 @@ def test_the_maintenance_is_a_proposal_that_moves_nothing(tb):
 
 
 def test_use_gripper_given_as_a_string_is_read_as_a_boolean(tb):
-    """4 Dec 2026: a model sent use_gripper as the string 'False': it means no gripper, not a true value."""
+    """A model sent use_gripper as the string 'False': it means no gripper, not a true value."""
     tb.attrs = dict(ALL, station_points=dt_points())
     for value, grip in (("False", False), ("false", False), ("True", True), (False, False), (None, True)):
         act = Z.propose_arm("arm", "transfer", start_from="A", to_point="B", use_gripper=value)

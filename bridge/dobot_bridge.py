@@ -26,7 +26,7 @@ Close DobotStudio first: the serial port can be used by one program at a time.
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
+_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 import argparse
 import glob
 import json
@@ -51,9 +51,9 @@ PORT_PATTERNS = ["/dev/cu.usbserial*", "/dev/cu.wchusbserial*", "/dev/cu.SLAB_US
 # limits of the joints checked by the bridge before every move.
 # J1-J3: ALARM Description V1.0.1 p. 7, Table 3.4 ("Inverse resolve limitation alarm"); not measured, and the alarm
 # thresholds of the DT are stricter anyway.
-# J4: measured on the real arm, 1 Dec 2026, firmware 3.7.0 (bridge/ptp_limit_check.py): jogging and PTP MOVJ_ANGLE
+# J4: measured on the real arm, firmware 3.7.0: jogging and PTP MOVJ_ANGLE
 # reach -150/150 with no alarm, so the -90/90 of Table 3.4 does not hold for J4; -150/150 is also the value of the
-# User Manual V1.2.4, p. 17. Decision of the author (1 Dec): the bridge uses the measured limit.
+# User Manual V1.2.4, p. 17. Decision of the author: the bridge uses the measured limit.
 FIRMWARE_LIMITS = {"j1": (-90, 90), "j2": (0, 85), "j3": (-10, 90), "j4": (-150, 150)}
 SPEED = 20      # % of the maximum velocity and acceleration for the commanded moves
 GRIPPER = {"open": (True, False), "close": (True, True), "off": (False, False)}   # pump, closed
@@ -61,20 +61,20 @@ GRIPPER = {"open": (True, False), "close": (True, True), "off": (False, False)} 
 
 def handle_command(arm, method, params, station=None, counter=None):
     """Executes one command of the chat on the arm; returns {"ok", "message", "pose"}.
-    Called with the lock of the serial port held. 1 Dec 2026: also the gripper ("gripper") and the pick-and-place
+    Called with the lock of the serial port held. Also the gripper ("gripper") and the pick-and-place
     station ("start_station"); "stop" also stops the station; while the station runs, no other move is accepted."""
     params = params or {}
     if method == "stop":
         cycle = station.stop() if station is not None else False     # before the stop: no new step after it
         ok = P.stop(arm)
-        # 1 Dec, decision of the author after the laboratory: a stop also switches the air pump off (everything
+        # decision of the author after the laboratory: a stop also switches the air pump off (everything
         # stopped and without energy; an object held may fall)
         pump_off = P.set_gripper(arm, False, False)
         msg = ("arm stopped" + (", station/sequence stopped" if cycle else "") +
                (", air pump off" if pump_off else ", the air pump did not answer")) if ok \
             else "the arm did not answer the stop"
         return {"ok": ok, "message": msg, "pose": P.get_pose(arm)}
-    if method == "maintenance_done":         # 2 Dec: the operator recorded a maintenance: grips back to 0 (the arm does not move)
+    if method == "maintenance_done":         # the operator recorded a maintenance: grips back to 0 (the arm does not move)
         if counter is None:
             return {"ok": False, "message": "the maintenance counter is not available in this bridge"}
         before = counter.reset()
@@ -87,7 +87,7 @@ def handle_command(arm, method, params, station=None, counter=None):
             return {"ok": False, "message": "action must be open, close or off"}
         pump, closed = GRIPPER[what]
         ok = P.set_gripper(arm, pump, closed)
-        if ok and what == "open":          # 1 Dec: once open the gripper stays open, the pump is switched off
+        if ok and what == "open":          # once open the gripper stays open, the pump is switched off
             time.sleep(S.OPEN_S)
             ok = P.set_gripper(arm, False, False)
         return {"ok": ok, "message": {"open": "gripper open, air pump off", "close": "gripper closed (air pump on)",
@@ -124,6 +124,12 @@ def handle_command(arm, method, params, station=None, counter=None):
 
 
 def find_port():
+    """Find the serial port of the arm among the USB ports of the computer and return its name.
+
+    It looks for every port whose name matches PORT_PATTERNS (the usual names of the USB-serial chips). If
+    there is none, or more than one, it stops with a message: with more than one, the port must be given
+    with --port.
+    """
     ports = sorted({p for pat in PORT_PATTERNS for p in glob.glob(pat)})
     if not ports:
         sys.exit("No USB serial port found. Is the arm connected and on? "
@@ -135,7 +141,10 @@ def find_port():
 
 
 def open_arm(port):
-    # 1 Dec: exclusive, so a second program on the same port (DobotLink, a test script) gets an error instead of
+    """Open the serial port of the arm with the settings of the Communication Protocol: 115200 baud, 8 data
+    bits, no parity, 1 stop bit (8N1), and a timeout of 1 s on every read.
+    """
+    # exclusive, so a second program on the same port (DobotLink, a test script) gets an error instead of
     # mixing its packets with those of the bridge
     return serial.Serial(port, 115200, bytesize=8, parity="N", stopbits=1, timeout=1, exclusive=True)
 
@@ -162,6 +171,13 @@ def create_lab_device(source_name, name):
 
 
 def mqtt_client(name, on_command=None):
+    """Connect to ThingsBoard over MQTT as the device called name, and return the client.
+
+    Steps: find the device and its access token through the REST API; create an MQTT client that logs in
+    with that token; if on_command is given, subscribe to the RPC requests of the device, so that the
+    commands of the chat arrive here; connect in the background (loop_start), which also reconnects by
+    itself if ThingsBoard goes away.
+    """
     import paho.mqtt.client as mqtt
     import thingsboard as C
     c = C.client()
@@ -174,9 +190,18 @@ def mqtt_client(name, on_command=None):
     m.reconnect_delay_set(1, 30)
     if on_command:
         def on_connect(client, userdata, flags, reason, props):    # also after every reconnection
+            """Called at every (re)connection: subscribe again to the RPC requests, otherwise the
+            commands would stop arriving after a reconnection.
+            """
             client.subscribe("v1/devices/me/rpc/request/+", qos=1)
 
         def on_message(client, userdata, msg):
+            """Called for every RPC request from ThingsBoard: run the command and publish the answer.
+
+            The last part of the topic is the request id, which the answer must carry. Any error
+            is turned into an answer with ok false, so that the chat always gets a reply instead
+            of waiting until its timeout.
+            """
             req = msg.topic.rsplit("/", 1)[-1]
             try:
                 body = json.loads(msg.payload or b"{}")
@@ -192,10 +217,20 @@ def mqtt_client(name, on_command=None):
 
 
 def fmt(p):
+    """Write a pose as one line of text, for example 'x=200.1 y=0.0 z=40.2 ...'."""
     return " ".join(f"{k}={v}" for k, v in p.items())
 
 
 def main():
+    """Read the options, open the arm and run the bridge until Ctrl+C.
+
+    Steps: --create-from only creates the device of the laboratory and exits; otherwise find and open the
+    serial port and read the firmware version; --test reads one pose and exits. Then, every --interval
+    seconds: read pose, gripper and pump from the arm, add the grip counter and the state of the station,
+    and send everything to ThingsBoard as telemetry (or print it with --print-only). If the port is lost,
+    it closes it and tries to open it again every 5 s; if ThingsBoard is not reachable, the poses wait in
+    the queue of the MQTT client.
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", help="serial port of the arm (default: found by itself)")
     ap.add_argument("--interval", type=float, default=1.0, help="seconds between two readings (default 1)")
@@ -230,12 +265,17 @@ def main():
         print("Compare it with the one shown by DobotLab/DobotStudio (same arm, arm still).")
         return
 
+    # Only one thread at a time may talk to the arm: a packet of a command in the middle of the GetPose of the loop
+    # would mix the two answers.
     lock = threading.Lock()            # the pose loop, the commands and the station share the serial port
     holder = {"arm": arm}
     station = S.Station(holder, lock, FIRMWARE_LIMITS, SPEED) if a.commands else None
-    counter = M.Counter(M.file_for(a.device))   # 2 Dec: grips since the last maintenance, one file per device
+    counter = M.Counter(M.file_for(a.device))   # grips since the last maintenance, one file per device
 
     def on_command(method, params):
+        """Run one command of the chat while holding the lock, so that the command and the reading of the
+        pose never use the serial port at the same time.
+        """
         with lock:
             return handle_command(holder["arm"], method, params, station, counter)
     m = None if a.print_only else mqtt_client(a.device, on_command if a.commands else None)
@@ -246,13 +286,14 @@ def main():
     print(("Printing" if a.print_only else f"Sending to '{a.device}'") + f" one pose every {a.interval} s. Ctrl+C to stop.",
           flush=True)
     try:
+        # The loop of the bridge: one reading of the arm and one message to ThingsBoard per interval.
         while True:
             t0 = time.time()
             try:
                 with lock:
                     p = P.get_pose(arm)
                     g = P.get_gripper(arm) if p is not None else None
-                if g is not None:              # 1 Dec: the gripper and the station, for the DT of the use case
+                if g is not None:              # the gripper and the station, for the DT of the use case
                     p.update(gripper=1 if g["closed"] else 0, pump=1 if g["pump"] else 0)
                     counter.seen(g["closed"])
                     p.update(counter.telemetry())
@@ -291,6 +332,8 @@ def main():
                         print("ThingsBoard not reachable: the pose stays in the queue until it is back.", flush=True)
                     if sent % 60 == 1:
                         print(f"{time.strftime('%H:%M:%S')} sent {sent} poses; last: {fmt(p)}", flush=True)
+            # Sleep only for the rest of the interval: the time spent reading and sending is subtracted, so that the
+            # poses keep the same rhythm.
             time.sleep(max(0.0, a.interval - (time.time() - t0)))
     except KeyboardInterrupt:
         print(f"\nStopped. Poses sent: {sent}.")

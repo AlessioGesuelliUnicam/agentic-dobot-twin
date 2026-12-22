@@ -9,7 +9,7 @@ import sys
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(ROOT, d) for d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
+sys.path[:0] = [os.path.join(ROOT, d) for d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 
 import documents as D  # noqa: E402
 

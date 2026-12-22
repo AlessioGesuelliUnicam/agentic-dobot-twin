@@ -21,7 +21,7 @@ Run as an MCP server over stdio:  python mcp_servers/dt_builder_mcp.py
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
+_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 import json
 import os
 import re
@@ -38,7 +38,7 @@ TB_URL = os.environ.get("TB_URL", "http://localhost:8080")
 TB_USER = os.environ.get("TB_USER", "tenant@thingsboard.org")
 TB_PASS = os.environ.get("TB_PASS", "tenant")
 CHECK_SOURCES = os.environ.get("DT_CHECK_SOURCES", "1") != "0"
-# chat only (24 Nov, Festo CPE18): a quote with several different ranges ("2.5 … 10 2 … 10 2.5 … 10", one per column of
+# chat only (Festo CPE18): a quote with several different ranges ("2.5 … 10 2 … 10 2.5 … 10", one per column of
 # a table whose merged cells are lost in the text) does not say which one is this device's: the limit is not accepted
 # from the document and the agent must ask. The tests of phase 1 run without it, as they were run.
 CHECK_AMBIGUOUS = os.environ.get("DT_AMBIGUOUS_RANGES") == "1"
@@ -74,6 +74,9 @@ class _TBClient(httpx.Client):
     request once. In a long run (e.g. a model that reasons for hours) the token expires midway."""
 
     def send(self, request, **kwargs):
+        """Send a request; if ThingsBoard answers 401 (the login token has expired), log in again and
+        repeat the request once with the new token. The login request itself is never repeated.
+        """
         r = super().send(request, **kwargs)
         if r.status_code == 401 and request.url.path != "/api/auth/login" and "X-Authorization" in request.headers:
             _tok["v"] = None
@@ -86,6 +89,9 @@ _c = _TBClient(base_url=TB_URL, timeout=20, trust_env=False)
 
 
 def _h():
+    """The header that authorises a request to ThingsBoard. The token is obtained with a login the first time
+    and then kept in _tok, until a 401 clears it.
+    """
     if _tok["v"] is None:
         r = _c.post("/api/auth/login", json={"username": TB_USER, "password": TB_PASS})
         r.raise_for_status()
@@ -94,6 +100,7 @@ def _h():
 
 
 def _device(name):
+    """Find a device by name and return it as a dict, or None if it does not exist."""
     r = _c.get("/api/tenant/devices", params={"deviceName": name}, headers=_h())
     if r.status_code != 200 or not r.text:
         return None
@@ -101,11 +108,17 @@ def _device(name):
 
 
 def _keys(dev_id):
+    """The telemetry keys that ThingsBoard has received for a device (for example x, y, j1...), or an empty
+    list.
+    """
     r = _c.get(f"/api/plugins/telemetry/DEVICE/{dev_id}/keys/timeseries", headers=_h())
     return r.json() if r.status_code == 200 else []
 
 
 def _server_attrs(dev_id):
+    """The server attributes of a device as a dict {name: value}: the DT keeps meanings, units, limits,
+    sources and thresholds there.
+    """
     r = _c.get(f"/api/plugins/telemetry/DEVICE/{dev_id}/values/attributes/SERVER_SCOPE", headers=_h())
     return {a["key"]: a["value"] for a in r.json()} if r.status_code == 200 else {}
 
@@ -130,10 +143,14 @@ _KEY_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,31}$")
 
 
 def _profile_id(dev):
+    """The id of the device profile of a device: alarm rules and calculated fields belong to the profile."""
     return dev["deviceProfileId"]["id"]
 
 
 def _err(msg):
+    """The text of a refusal for the model: it always ends with 'Nothing was written.', so the model knows
+    that the twin did not change.
+    """
     return f"ERROR: {msg} Nothing was written."
 
 
@@ -156,14 +173,18 @@ def _grounding(key, source, values, evidence=""):
     prov, problems = {}, []
     pages = D.cited_pages(source, D.load_documents()) if CHECK_SOURCES else []
     ops = D.operator_answers(key) if CHECK_SOURCES else {}
+    # Split the evidence into quotes and keep apart those found word for word on the cited pages and those that are
+    # not there.
     quotes, missing = D.quotes_on_pages(evidence, pages) if CHECK_SOURCES else ([], [])
     for field, val in values.items():
         if val in (None, ""):
             continue
         if not CHECK_SOURCES:
             prov[field] = "not verified"
+        # The value is the one we gave in an answer to ask_operator: accepted, with provenance operator.
         elif field in ops and D.same_value(ops[field], val):
             prov[field] = "operator"
+        # The value is written in one of the quotes found on the cited pages: accepted, with provenance document.
         elif any(D.value_on_page(field, val, q) for q in quotes):
             prov[field] = "document"
         else:
@@ -293,6 +314,10 @@ def describe_quantity(device: str, key: str, meaning: str, source: str, unit: st
 
 
 def _cond(key, op, arg):
+    """Build, in the format of ThingsBoard, the condition of an alarm rule: the telemetry key compared with
+    op (for example GREATER_OR_EQUAL) against the value of an attribute arg (the threshold), not a fixed
+    number. If the threshold attribute changes, the rule follows it without being rewritten.
+    """
     return {"type": "SIMPLE", "expression": {"type": "SIMPLE", "filters": [
         {"argument": key, "valueType": "NUMERIC",
          "predicates": [{"type": "NUMERIC", "operation": op, "value": {"dynamicValueArgument": arg}}]}]}}
@@ -375,6 +400,10 @@ def add_margin_field(device: str, key: str, bound: Literal["max", "min"]) -> str
 
 
 def _rule_lines(dev):
+    """Read the alarm rules of the profile of a device and write one line per rule: name, severity, key,
+    comparison, threshold and description. Returns (lines, None), or (None, reason) if ThingsBoard
+    refuses.
+    """
     r = _c.get(f"/api/alarm/rules/DEVICE_PROFILE/{_profile_id(dev)}", params={"pageSize": 50, "page": 0},
                headers=_h())
     if r.status_code >= 300:
@@ -397,6 +426,9 @@ _CF_PATHS = ("/api/calculatedField/DEVICE_PROFILE/{id}", "/api/DEVICE_PROFILE/{i
 
 
 def _calc_fields(dev):
+    """Read the calculated fields of the profile of a device. Different versions of ThingsBoard use different
+    paths for this list (_CF_PATHS): the first that answers is used. Returns the list, or None.
+    """
     for path in _CF_PATHS:
         r = _c.get(path.format(id=_profile_id(dev)), params={"pageSize": 100, "page": 0}, headers=_h())
         if r.status_code == 200 and r.text:

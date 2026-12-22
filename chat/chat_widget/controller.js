@@ -14,7 +14,7 @@ self.onInit = function () {
     var input = root.querySelector('.dtc-input');
     var send = root.querySelector('.dtc-send');
     var stopQ = root.querySelector('.dtc-stop-q');
-    stopQ.addEventListener('click', function () {   // 2 Dec: stop the question being answered
+    stopQ.addEventListener('click', function () {   // stop the question being answered
         stopQ.disabled = true;
         postJ('/ask/stop').catch(function () {});
     });
@@ -123,7 +123,7 @@ self.onInit = function () {
         if (!shown) row('user', esc(q));
         input.value = ''; autosize();
         busy = true; send.disabled = true;
-        stopQ.classList.remove('hidden'); send.classList.add('hidden'); stopQ.disabled = false;   // 2 Dec: Stop the answer
+        stopQ.classList.remove('hidden'); send.classList.add('hidden'); stopQ.disabled = false;   // Stop the answer
         var modelName = modelSelect.options[modelSelect.selectedIndex] ? modelSelect.value.split('|').slice(1).join('|') : '';
         setStatus('busy', modelName + ' is reading the DT…');
         var t0 = Date.now();
@@ -145,7 +145,7 @@ self.onInit = function () {
                 clearInterval(timer);
                 if (!res.ok) { wait.className += ' error'; wait.innerHTML = esc(res.j.error || 'server error'); return; }
                 var j = res.j, ch = j.calls || [];
-                if (j.stopped) {   // 2 Dec: stopped by the operator
+                if (j.stopped) {   // stopped by the operator
                     wait.className += ' answer-stopped';
                     wait.innerHTML = '■ Answer stopped after ' + Number(j.seconds).toLocaleString('en-GB', { maximumFractionDigits: 1 }) +
                         ' s: nothing was proposed or changed.';
@@ -251,7 +251,7 @@ self.onInit = function () {
         if (name === 'alarms') loadAlarms();
     }
 
-    // ---------------------------------------------------------------- 2 Dec: shared by Points, Steps and Alarms
+    // ---------------------------------------------------------------- shared by Points, Steps and Alarms
     function num(v) { return v === null || v === undefined || v === '' ? '–' : String(Math.round(Number(v) * 100) / 100); }
     function outcome(sel, textValue, kind) {      // the feedback line under the bar of a tab
         var e = root.querySelector(sel);
@@ -273,7 +273,7 @@ self.onInit = function () {
         });
     });
 
-    // ---------------------------------------------------------------- 2 Dec: gripper buttons, in the chat, Points and Steps
+    // ---------------------------------------------------------------- gripper buttons, in the chat, Points and Steps
     var gripperBusy = false;
     function showGripper(j) {
         Array.prototype.forEach.call(root.querySelectorAll('.dtc-gripper'), function (d) {
@@ -302,7 +302,7 @@ self.onInit = function () {
     timers.push(setInterval(function () { if (!gripperBusy && !document.hidden) readGripper(); }, 2500));
     readGripper();
 
-    // ---------------------------------------------------------------- 1 Dec: alarm thresholds (2 Dec: new layout)
+    // ---------------------------------------------------------------- alarm thresholds
     function thresholdBar(r) {   // the range of the limits, with the alarm zones in orange
         var lo = r.min, hi = r.max;
         if (lo === null || lo === undefined || hi === null || hi === undefined || Number(hi) <= Number(lo)) return '';
@@ -312,7 +312,7 @@ self.onInit = function () {
         var h = '<div class="dtc-al-bar">';
         if (smin) h += '<i class="zone" style="left:0;width:' + x(r.threshold_min) + '%"></i>';
         if (smax) h += '<i class="zone" style="left:' + x(r.threshold_max) + '%;right:0"></i>';
-        // 4 Dec: a threshold close to a limit (j4: 140 of 150) goes on a second line, under the limit, not over it
+        // a threshold close to a limit (j4: 140 of 150) goes on a second line, under the limit, not over it
         function near(v) { var p = x(v); return p < 12 || p > 88; }
         var two = (smin && near(r.threshold_min)) || (smax && near(r.threshold_max));
         h += '</div><div class="dtc-al-scale' + (two ? ' two' : '') + '"><span class="e">' + num(lo) + '</span>' +
@@ -367,7 +367,7 @@ self.onInit = function () {
     }
     var openTabName = 'chat';
 
-    // ---------------------------------------------------------------- 1 Dec: Steps of the job of the bridge (2 Dec: new layout)
+    // ---------------------------------------------------------------- Steps of the job of the bridge
     function loadSteps() {
         getJ('/job').then(function (j) {
             var L = j.job, card = root.querySelector('.dtc-s-card'), empty = root.querySelector('.dtc-s-empty');
@@ -377,7 +377,7 @@ self.onInit = function () {
                 card.classList.add('hidden'); empty.classList.remove('hidden'); return;
             }
             card.classList.remove('hidden'); empty.classList.add('hidden');
-            tit.textContent = L.type === 'station' ? 'Station ' + L.from + ' ⇄ ' + L.to : 'Sequence of ' + L.steps.length + ' steps';   // 3 Dec: keys of the job in English
+            tit.textContent = L.type === 'station' ? 'Station ' + L.from + ' ⇄ ' + L.to : 'Sequence of ' + L.steps.length + ' steps';   // keys of the job in English
             badge.className = 'dtc-s-state ' + L.state; badge.textContent = L.state;
             var n = L.steps.length, done = L.state === 'done' ? n : Math.max(0, (L.step || 1) - 1);
             var meta = [['Started', L.started], [L.ended ? 'Ended' : 'Updated', L.ended || L.updated || '–'], ['Speed', L.speed + '%']];
@@ -400,7 +400,7 @@ self.onInit = function () {
     }
     timers.push(setInterval(function () { if (openTabName === 'steps') loadSteps(); }, 1500));
 
-    // ---------------------------------------------------------------- 1 Dec: points of the station, in the DT (2 Dec: new layout, Go)
+    // ---------------------------------------------------------------- points of the station, in the DT
     function pointClass(p) { return !p ? 'missing' : p.state === 'ok' ? 'ok' : (p.state.indexOf('warning') === 0 ? 'warning' : 'refused'); }
     function pose(r, q) {
         var p = r[q], c = pointClass(p);
@@ -423,7 +423,7 @@ self.onInit = function () {
         f.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     var inMoto = false;
-    function goToPoint(name, q, btn) {   // 2 Dec: Go moves the arm at once (decision of the author), with the checks of the DT and the bridge
+    function goToPoint(name, q, btn) {   // Go moves the arm at once (decision of the author), with the checks of the DT and the bridge
         if (inMoto) return;
         inMoto = true;
         Array.prototype.forEach.call(root.querySelectorAll('.dtc-pt .go'), function (b) { b.disabled = true; });
@@ -781,7 +781,7 @@ self.onInit = function () {
         }).catch(function (e) { row('llm error', 'Stop failed: ' + esc(e.message)); })
           .finally(function () { b.disabled = false; scrollDown(); });
     });
-    // 1 Dec: Bridge button. The bridge runs on the Mac (bridge/bridge_service.py): the chat asks it to start
+    // Bridge button. The bridge runs on the Mac (bridge/bridge_service.py): the chat asks it to start
     // dobot_bridge.py --commands on the active DT, or to stop it (the arm is stopped first).
     var bBridge = root.querySelector('.dtc-bridge'), bridgeStatus = null, exitSeen = null;
     function showBridge(j) {
@@ -836,9 +836,9 @@ self.onInit = function () {
         root.querySelector('.dtc-examples').appendChild(b);
     });
     modelSelect.addEventListener('change', function () { writePref('model', modelSelect.value); });
-    fastChk.checked = readPref('fast') !== '0';   // on unless switched off in this browser (fast-mode test, 17 Nov)
+    fastChk.checked = readPref('fast') !== '0';   // on unless switched off in this browser
     fastChk.addEventListener('change', function () { writePref('fast', fastChk.checked ? '1' : '0'); });
-    // 1 Dec: the Fast switch is in the menu behind the three dots; a click elsewhere closes the menu
+    // the Fast switch is in the menu behind the three dots; a click elsewhere closes the menu
     var kebab = root.querySelector('.dtc-kebab'), menuPop = root.querySelector('.dtc-menu-pop');
     function closeMenu() { menuPop.classList.add('hidden'); kebab.classList.remove('open'); kebab.setAttribute('aria-expanded', 'false'); }
     kebab.addEventListener('click', function (ev) {

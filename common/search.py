@@ -13,7 +13,7 @@ The embeddings are computed once and kept in manuals/embedding_<model>_c<CHUNK>.
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
+_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 import hashlib
 import json
 import math
@@ -26,7 +26,7 @@ import httpx
 from documents import FOLDER, load_documents
 
 MODE = os.environ.get("SEARCH_MODE", "bm25")
-EMBED_MODEL = os.environ.get("EMBED_MODEL", "bge-m3")   # 1 Dec: the model of all the final runs (was nomic-embed-text)
+EMBED_MODEL = os.environ.get("EMBED_MODEL", "bge-m3")   # the model of all the final runs (was nomic-embed-text)
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 RRF_K = 60
 CHUNK, OVERLAP = int(os.environ.get("EMBED_CHUNK", "500")), 100   # pieces of a page for the embeddings (characters)
@@ -39,6 +39,9 @@ pages = load_documents()
 
 
 def _tok(text):
+    """Split a text into lowercase words and numbers for BM25, dropping the common words that do not help a
+    search (STOP: 'the', 'of', ...).
+    """
     return [t for t in re.findall(r"[a-z]+|\d+", text.lower()) if t not in STOP]
 
 
@@ -68,6 +71,9 @@ _vectors = None
 
 
 def _embed(texts):
+    """Ask Ollama the embeddings of a list of texts with the embedding model (bge-m3 by default): one vector
+    of numbers per text, so that texts with a similar meaning have similar vectors.
+    """
     r = _http.post(f"{OLLAMA_URL}/api/embed", json={"model": EMBED_MODEL, "input": texts})
     if r.status_code >= 400:
         raise RuntimeError(f"Ollama answered {r.status_code} for the embeddings ({EMBED_MODEL}): {r.text[:300]}")
@@ -75,6 +81,9 @@ def _embed(texts):
 
 
 def _norm(v):
+    """Scale a vector to length 1. After that, the similarity of two vectors is simply the sum of the
+    products of their values (the cosine).
+    """
     n = math.sqrt(sum(x * x for x in v)) or 1.0
     return [x / n for x in v]
 
@@ -146,6 +155,10 @@ def hybrid_rrf(query, k, depth=50):
 
 
 def search(query, k, mode=None):
+    """Search the documents with the chosen method and return the best k pages: bm25 (words), semantic
+    (embeddings), hybrid (the two lists taken in turn, the default) or hybrid_rrf (reciprocal rank fusion,
+    kept only for comparison). The old Italian names of the methods are still accepted.
+    """
     mode = mode or MODE
     if mode == "bm25":
         return bm25(query, k)
@@ -159,5 +172,8 @@ def search(query, k, mode=None):
 
 
 def cite(p):
+    """Write the citation of a page as the tools give it, for example 'Dobot Magician User Guide V1.5.1, p.
+    23 (PDF 28)': the page printed on the document, and the position in the PDF.
+    """
     printed = f"p. {p['page']}" if p["page"] is not None else "unnumbered page"
     return f"{p['title']}, {printed} (PDF {p['pdf']})"

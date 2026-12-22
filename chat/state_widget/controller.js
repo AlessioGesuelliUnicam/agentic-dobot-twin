@@ -66,7 +66,7 @@ self.onInit = function () {
         }).then(function (hist) {
             JOINTS.forEach(function (j) {
                 serie[j[0]] = (hist[j[0]] || []).map(function (p) { return [p.ts, parseFloat(p.value)]; })
-                    .filter(function (p) { return isFinite(p[1]); });   // 30 Nov: a key with no number showed NaN°
+                    .filter(function (p) { return isFinite(p[1]); });   // a key with no number showed NaN°
             });
         });
     }
@@ -82,7 +82,7 @@ self.onInit = function () {
         var cls = '';
         if (hasLim) {
             var dMin = v - L.min, dMax = L.max - v;
-            // 1 Dec: also the alarm thresholds (a changed threshold did not show, only the limits)
+            // also the alarm thresholds (a changed threshold did not show, only the limits)
             info.textContent = 'limits ' + num(L.min, 0) + u + ' … ' + num(L.max, 0) + u +
                 (L.amin != null || L.amax != null ? ' · alarms ' + (L.amin != null ? '≤ ' + num(L.amin, 1) + u : '') +
                  (L.amin != null && L.amax != null ? ' / ' : '') + (L.amax != null ? '≥ ' + num(L.amax, 1) + u : '') : '') + ' · ' +
@@ -118,7 +118,7 @@ self.onInit = function () {
         }).join(' ');
         h += '<path d="' + path + '" fill="none" stroke="#305680" stroke-width="1.6" vector-effect="non-scaling-stroke"/>';
         svg.innerHTML = h;
-        // 1 Dec: the scale: the value of every line, limits on the left, thresholds on the right
+        // the scale: the value of every line, limits on the left, thresholds on the right
         var sc = '';
         [['min', 'lim', 'l'], ['max', 'lim', 'l'], ['amin', 'threshold', 'r'], ['amax', 'threshold', 'r']].forEach(function (s) {
             if (L[s[0]] != null) sc += '<span class="dts-tick ' + s[1] + ' ' + s[2] + '" style="top:' + (Y(L[s[0]]) / 70 * 100).toFixed(1) +
@@ -137,7 +137,7 @@ self.onInit = function () {
                 var now = Date.now(), pose = [];
                 JOINTS.forEach(function (j) {
                     var p = (last[j[0]] || [])[0];
-                    if (p && !isFinite(parseFloat(p.value))) p = null;   // 30 Nov: no number, no point (was NaN°)
+                    if (p && !isFinite(parseFloat(p.value))) p = null;   // no number, no point (was NaN°)
                     var s = serie[j[0]];
                     if (p && (!s.length || p.ts > s[s.length - 1][0])) s.push([p.ts, parseFloat(p.value)]);
                     while (s.length && s[0][0] < now - WINDOW_MS) s.shift();
@@ -148,17 +148,17 @@ self.onInit = function () {
                     var p = (last[k] || [])[0];
                     if (p && isFinite(parseFloat(p.value))) pose.push('<span>' + k + ' <b>' + num(parseFloat(p.value), 2) + (unit[k] ? ' ' + esc(unit[k]) : '') + '</b></span>');
                 });
-                // 1 Dec: gripper, pump and station, if the bridge sends them (only when the value is recent)
+                // gripper, pump and station, if the bridge sends them (only when the value is recent)
                 function v(k) { var p = (last[k] || [])[0]; return p && now - p.ts < 15000 && isFinite(parseFloat(p.value)) ? parseFloat(p.value) : null; }
                 var g = v('gripper'), pu = v('pump'), st = v('station_running'), sq = v('sequence_running');
                 if (g !== null) pose.push('<span class="dts-gripper ' + (g ? 'closed' : 'open') + '">gripper <b>' + (g ? 'CLOSED' : 'open') + '</b></span>');
                 if (pu !== null) pose.push('<span class="dts-pump ' + (pu ? 'on' : '') + '">pump <b>' + (pu ? 'ON' : 'off') + '</b></span>');
                 if (st || sq) pose.push('<span class="dts-cycle on">' + (st ? 'station <b>running</b>' : 'sequence <b>step ' + (v('sequence_step') || '') + '</b>') + '</span>');
-                // 2 Dec: cycle_count and cycle_time_s are sent only when a cycle ends: their last value, with no age limit
+                // cycle_count and cycle_time_s are sent only when a cycle ends: their last value, with no age limit
                 function ev(k) { var p = (last[k] || [])[0]; return p && isFinite(parseFloat(p.value)) ? parseFloat(p.value) : null; }
                 if (ev('cycle_count') !== null && g !== null) pose.push('<span>cycles <b>' + ev('cycle_count') + '</b>' +
                     (ev('cycle_time_s') !== null ? ' · last <b>' + num(ev('cycle_time_s'), 1) + ' s</b>' : '') + '</span>');
-                if (ev('gripper_grips') !== null) pose.push('<span title="grips of the gripper since the last maintenance">grips <b>' + ev('gripper_grips') + '</b></span>');   // 2 Dec
+                if (ev('gripper_grips') !== null) pose.push('<span title="grips of the gripper since the last maintenance">grips <b>' + ev('gripper_grips') + '</b></span>');
                 poseBox.innerHTML = pose.join('');
                 var age = (now - lastTs) / 1000;
                 statusTxt.textContent = '"' + deviceName + '" · last data ' + (lastTs ? nowStr(lastTs) : '–') + (age > 10 && lastTs ? ' (still for ' + Math.round(age) + ' s)' : '');
@@ -205,7 +205,7 @@ self.onInit = function () {
     timers.push(setInterval(refresh, 1000));
     timers.push(setInterval(alarms, 5000));
     timers.push(setInterval(followChat, 5000));
-    // 1 Dec: the DT is read again every 30 s, so a limit or a threshold changed from the chat shows without reloading
+    // the DT is read again every 30 s, so a limit or a threshold changed from the chat shows without reloading
     timers.push(setInterval(function () {
         if (!devId) return;
         api('/api/plugins/telemetry/DEVICE/' + devId + '/values/attributes/SERVER_SCOPE').then(function (attrs) {

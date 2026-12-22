@@ -1,5 +1,5 @@
 """common/raise_cf_limit.py, called by start.sh at every start: the limit of calculated fields per entity is only
-raised (16 Dec 2026: a first start interrupted after the creation of the database left it at 5)."""
+raised (a first start interrupted after the creation of the database left it at 5)."""
 import pytest
 
 from raise_cf_limit import needs_raising

@@ -132,7 +132,7 @@ def test_a_value_from_the_operator_is_never_ambiguous():
                         {"min": "operator"}) == []
 
 
-# ---------------------------------------------------------------- 26 Nov: sign, end of the number, unit words, quotes
+# ---------------------------------------------------------------- sign, end of the number, unit words, quotes
 
 @pytest.mark.parametrize("field, value, text, expected", [
     ("min", -85, "Rear Arm 0°-85°", False),                 # the dash is the range, not a minus
@@ -161,7 +161,7 @@ def test_sign_and_end_of_the_number(field, value, text, expected):
     ("mm", "Maximum reach 320mm", True),                    # mm glued to the number is still mm
     ("°", "rotation of 2 degrees", True),
     ("bar", "barrier", False),
-    ("V", "Dobot Magician API Description V1.2.2", False),  # 26 Nov: not the v of a version
+    ("V", "Dobot Magician API Description V1.2.2", False),  # not the v of a version
     ("m", "CPE18-M1H-5L-1/4", False),                       # nor the m of a product code
     ("V", "24V DC", True),
 ])

@@ -24,7 +24,7 @@ if ! docker info >/dev/null 2>&1; then
 fi
 echo "Docker: ready"
 
-# 1 Dec: the service that starts the bridge from the chat (the USB port is seen only on the Mac, not in Docker)
+# the service that starts the bridge from the chat (the USB port is seen only on the Mac, not in Docker)
 if ! curl -s -o /dev/null http://127.0.0.1:8766/; then
   echo "--- starting the service of the bridge (bridge/bridge_service.py)"
   mkdir -p results

@@ -19,7 +19,7 @@ Run as an MCP server over stdio:  python mcp_servers/dt_reader_mcp.py   (the fir
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
+_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 import json
 import os
 import re
@@ -36,11 +36,14 @@ import export_dt              # the DT as written in phase 1: quantities, rules,
 TZ = ZoneInfo("Europe/Rome")
 mcp = MCPServer("dt-reader")
 # Only for the operator chat (chat_server.py): add to the alarms a note that their times are processing
-# times. Off in the tests of the thesis (read_agent.py), so their conditions do not change.
+# times. Off in the tests of the thesis, so their conditions do not change.
 TIME_NOTE = os.environ.get("DT_ALARM_TIME_NOTE") == "1"
 
 
 def _when(ms):
+    """Turn a ThingsBoard time (milliseconds since 1 January 1970) into a readable date and time in the time
+    zone of the laboratory, for example '30/11/2026 10:08:05'.
+    """
     return datetime.fromtimestamp(ms / 1000, TZ).strftime("%d/%m/%Y %H:%M:%S")
 
 
@@ -61,11 +64,17 @@ def parse_time(s, today=None):
 
 
 def _device(name):
+    """Find a device by name. Returns (device, None), or (None, error text for the model) if it does not
+    exist.
+    """
     dev = B._device(name)
     return (dev, None) if dev else (None, f"ERROR: device '{name}' not found.")
 
 
 def _ts_keys(dev_id):
+    """The telemetry keys that ThingsBoard has received for a device (the same function of the builder
+    server).
+    """
     return B._keys(dev_id)
 
 
@@ -76,7 +85,7 @@ MAX_POINTS = 2_000_000  # points read at most for one window (about 23 days at o
 def series_window(dev_id, key, start, end):
     """All the points of one key between start and end (ms), read in blocks from the most recent one.
     Returns ([(ts_ms, value)] oldest first, True if the window had more than MAX_POINTS and the oldest points
-    were left out); (None, False) if ThingsBoard does not answer. Until 17 Nov a single request read at most
+    were left out); (None, False) if ThingsBoard does not answer. Before, a single request read at most
     100,000 points from the oldest: the same result for the windows of the tests (361 points)."""
     pts, upper = [], end
     while len(pts) < MAX_POINTS:
@@ -105,6 +114,9 @@ def series(dev_id, key, start, end):
 
 
 def latest(dev_id, keys):
+    """The last value of each of the given keys: {key: (time in ms, value)}. Values that are numbers are
+    turned into float, the others (for example the JSON text of the job) are kept as they are.
+    """
     r = B._c.get(f"/api/plugins/telemetry/DEVICE/{dev_id}/values/timeseries", headers=B._h(),
                  params={"keys": ",".join(keys)})
     out = {}
@@ -135,6 +147,7 @@ def _window(start, end, minutes):
 
 
 def _r(v):
+    """Round a float to 2 decimals for the answers to the model; other values are returned unchanged."""
     return round(v, 2) if isinstance(v, float) else v
 
 
@@ -207,6 +220,9 @@ def get_value_at(device: str, key: str, time_at: str) -> str:
 
 
 def _dt(device):
+    """Read the whole DT of a device (attributes, rules, calculated fields) with export_dt. Returns (dt,
+    None), or (None, error text) when export_dt stops because the device or ThingsBoard is not there.
+    """
     try:
         return export_dt.export(device), None
     except SystemExit as e:
@@ -221,6 +237,11 @@ def quantities(dt):
 
 
 def describe(q, key):
+    """Describe one quantity of the DT for the model, in a few lines: meaning, unit, limits, source,
+    provenance of each value (document, operator or not verified) and the quote from the document when
+    there is one. Missing parts are written as 'not documented'. The Italian words of the DTs built before
+    the code was translated are turned into English.
+    """
     unit = q.get("unit") or "not documented"
     lim = (f"minimum {q['min']}, maximum {q['max']}" if q.get("min") is not None and q.get("max") is not None
            else "limits not documented" if q.get("min") is None and q.get("max") is None
@@ -287,7 +308,7 @@ MAX_ALARMS = 5000
 
 
 def alarms(dev_id, status="ANY", start=None, end=None):
-    """All the alarms (all the pages, at most MAX_ALARMS), oldest first. Until 17 Nov only the first page
+    """All the alarms (all the pages, at most MAX_ALARMS), oldest first. Before, only the first page
     of 200: the same result for the tests (3 alarms)."""
     params = {"searchStatus": status, "pageSize": 200, "page": 0, "sortProperty": "createdTime",
               "sortOrder": "ASC"}
@@ -309,10 +330,16 @@ def alarms(dev_id, status="ANY", start=None, end=None):
 
 
 def _cleared(a):
+    """True if an alarm has been cleared. Different versions of ThingsBoard say it in different ways: a
+    'cleared' field, or a status that starts with CLEARED.
+    """
     return a.get("cleared", str(a.get("status", "")).startswith("CLEARED"))
 
 
 def alarm_line(a):
+    """Describe one alarm in one line for the model: name, severity, ACTIVE or cleared, when it opened and,
+    if cleared, when it cleared.
+    """
     name = a.get("name") or a.get("type")
     cleared = _cleared(a)
     state = "cleared" if cleared else "ACTIVE"
@@ -323,7 +350,7 @@ def alarm_line(a):
 
 
 def _no_data_note(dev_id, start=None, end=None):
-    """Chat only (19 Nov, DT without data: "nessun allarme" read as "all is well"): no alarms can also mean that
+    """Chat only (DT without data: "nessun allarme" read as "all is well"): no alarms can also mean that
     no data arrived, so there was nothing to check."""
     keys = _ts_keys(dev_id)
     if not keys:

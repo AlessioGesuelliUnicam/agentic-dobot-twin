@@ -25,7 +25,7 @@ OK = [
     ("max", "no", "Conosci il massimo di j4? Se no, lo lascio vuoto.", "I don't know"),
     ("max", "non so", "Qual è il massimo di j4?", "I don't know"),
     ("max", "boh", "Qual è il massimo di j4?", "I don't know"),
-    # 30 Nov: the chat is in English
+    # the chat is in English
     ("unit", "yes, in degrees", "What is the unit of j1?", "°"),
     ("unit", "yes", "Is the unit of j1 degrees (°)?", "°"),
     ("unit", "degrees", "What is the unit of r?", "°"),
@@ -35,17 +35,17 @@ OK = [
     ("max", "correct", "Is the maximum of j4 90°?", "90"),
     ("max", "no idea", "What is the maximum of j4?", "I don't know"),
     ("min", "-135 to 135", "What is the minimum of j4?", "-135"),
-    # 1 Dec: a "yes" to the sentence with the question mark, when the context repeats other numbers
+    # a "yes" to the sentence with the question mark, when the context repeats other numbers
     ("min", "yes", "You mentioned J4 limits of -150 to 150 degrees, measured today on the real arm with DobotLab "
                    "(firmware 3.7.0). Is the minimum of j4 -150?", "-150"),
     ("max", "yes", "For cycle_time_s (duration of the last completed cycle, in seconds), you stated a maximum of 15 "
                    "seconds. Is the maximum of cycle_time_s 15 seconds?", "15"),
-    # 1 Dec: a quantity without unit
+    # a quantity without unit
     ("unit", "no unit", "Does gripper have a unit, or is it dimensionless (no unit)?", "dimensionless"),
     ("unit", "none", "Does pump have a unit?", "dimensionless"),
     ("unit", "dimensionless", "Does pump have a unit?", "dimensionless"),
     ("unit", "senza unità", "Qual è l'unità di gripper?", "dimensionless"),
-    # 2 Dec: a "yes" to a question that proposes no unit
+    # a "yes" to a question that proposes no unit
     ("unit", "yes", "Is the unit of gripper_grips: no unit (dimensionless)?", "dimensionless"),
 ]
 
@@ -76,7 +76,7 @@ def test_unclear_answers_are_asked_again(field, answer, question):
     assert value is None and message
 
 
-# 26 Nov: page numbers and versions in the answer are not values
+# page numbers and versions in the answer are not values
 @pytest.mark.parametrize("field, answer, value", [
     ("max", "10 bar, catalogo p. 52", "10"),
     ("min", "2,5 (p. 52)", "2.5"),

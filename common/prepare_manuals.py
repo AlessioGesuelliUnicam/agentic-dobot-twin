@@ -10,7 +10,7 @@ document in manuals/: the search tool reads all of them.
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
+_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 import argparse
 import json
 import os
@@ -47,7 +47,7 @@ def extract(pdf, title, out):
         text = page.extract_text() or ""
         pages.append({"pdf": i, "page": printed_number(text), "text": text})
     if not numbering_reliable(pages):
-        # 24 Nov, Festo catalogues: the footer is "7/C0232", not a line with the number alone, and the digit-only
+        # Festo catalogues: the footer is "7/C0232", not a line with the number alone, and the digit-only
         # lines found are table cells; the wrong numbers made right quotes fail. Then the page is the PDF page.
         for x in pages:
             x["page"] = x["pdf"]
@@ -74,6 +74,10 @@ def title_of(pdf):
 
 
 def main():
+    """Extract the text of one PDF, or of every PDF in manuals/, into a JSON file with one entry per page,
+    the format read by the document tools. Prints, for each document, how many pages were written and how
+    many are almost empty.
+    """
     p = argparse.ArgumentParser()
     p.add_argument("pdf", nargs="?", help="default: every PDF in manuals/")
     p.add_argument("--title", help="default: the title of the Dobot document, or the name of the file")

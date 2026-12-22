@@ -43,7 +43,7 @@
 .dts-active { color: #c62828; font-weight: 500; }
 .dts-cleared { color: var(--muted); }
 .dts-empty { color: #8a8a8a; font-size: 12px; padding: 0 2px; }
-/* 1 Dec: gripper, pump, station */
+/* gripper, pump, station */
 .dts-pose span.dts-gripper.closed { background: #fff1e0; border-color: #e07b39; }
 .dts-pose span.dts-gripper.closed b { color: #b4540a; font-weight: 700; }
 .dts-pose span.dts-gripper.open b { color: #22693a; }

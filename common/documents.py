@@ -14,7 +14,7 @@ by the operator.
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
+_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 import glob
 import json
 import os
@@ -25,6 +25,12 @@ OPERATOR_FILE = os.environ.get("OPERATOR_FILE", os.path.join("results", "operato
 
 
 def load_documents(folder=FOLDER):
+    """Read all the documents extracted in folder (one JSON file per PDF, made by prepare_manuals.py) and
+    return their pages as one list.
+
+    Each page keeps the title of its document. Files that are not valid JSON, or do not have pages, are
+    skipped, and so are almost empty pages (fewer than 20 characters, usually images).
+    """
     pages = []
     for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
         try:
@@ -85,6 +91,7 @@ UNIT_WORDS = {"°": ("°", "degree", "deg"), "deg": ("°", "degree", "deg"), "mm
 
 
 def _num(v):
+    """Turn a value into a float, or return None if it is not a number (for example a unit like '°')."""
     try:
         return float(v)
     except (TypeError, ValueError):
@@ -93,7 +100,7 @@ def _num(v):
 
 def _unit_pattern(w):
     """A unit word is found only as a word of its own ("v" not inside "valve"); the long words are prefixes
-    ("degree" also finds "degrees"). Symbols ("°", "%") are found anywhere. 26 Nov: before, "m" or "v" matched any
+    ("degree" also finds "degrees"). Symbols ("°", "%") are found anywhere. Before, "m" or "v" matched any
     letter m or v of the quote; not followed by a digit either ("V1.2.4", "M1H")."""
     if not any(c.isalpha() for c in w):
         return re.escape(w)
@@ -132,7 +139,7 @@ def value_on_page(field, value, text):
         core, tail = str(int(a)), r"(?:[.,]0+)?"       # 85 is also "85.0" or "85,0"
     else:
         core, tail = str(a), r"0*"                     # 2.5 is also "2.50"
-    # 24 Nov, Festo catalogues: decimal comma ("1,8 ... 8 bar"). 26 Nov: the number must end there ("2" is not the
+    # Festo catalogues: decimal comma ("1,8 ... 8 bar"). The number must end there ("2" is not the
     # 2 of "2,5" or "2.5"), and its sign must agree (-85 is not in "0°-85°", 10 is not in "J3 -10° 90°")
     alt = "|".join(re.escape(x) for x in {core, core.replace(".", ",")})
     signs = {_sign(t, m.start()) for m in re.finditer(rf"(?<![\d.,])(?:{alt}){tail}(?![\d]|[.,]\d)", t)}
@@ -156,7 +163,7 @@ def normalize(text):
 
 def split_quotes(evidence):
     """The pieces of an evidence string: separated by " | ", or by "..." / the ellipsis character used to skip
-    text. 26 Nov: "..." between two numbers is a range ("1,8 ... 8 bar", Festo), not a cut, and is kept."""
+    text. "..." between two numbers is a range ("1,8 ... 8 bar", Festo), not a cut, and is kept."""
     s, out, last = evidence or "", [], 0
     for m in re.finditer(r"\s*\|\s*|\s*(?:\.\.\.|\u2026)\s*", s):
         if "|" not in m.group(0) and s[:m.start()].rstrip()[-1:].isdigit() and \
@@ -171,7 +178,7 @@ def split_quotes(evidence):
 
 def too_short(quote):
     """A piece with no words and at most one number ("85°", "8") says nothing about what the value is: any page
-    with that number would contain it. 26 Nov."""
+    with that number would contain it."""
     t = normalize(quote)
     return not re.search(r"[a-z]", t) and len(re.findall(r"\d+(?:[.,]\d+)?", t)) <= 1
 
@@ -195,6 +202,9 @@ def operator_answers(key, path=OPERATOR_FILE):
 
 
 def same_value(a, b):
+    """True if two values are the same: compared as numbers when both are numbers (so 90 and '90.0' are
+    equal), otherwise as text without spaces and capitals.
+    """
     na, nb = _num(a), _num(b)
     if na is not None and nb is not None:
         return abs(na - nb) < 1e-9

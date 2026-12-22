@@ -1,4 +1,4 @@
-"""The service that starts the bridge from the chat (bridge/bridge_service.py, 1 Dec 2026): it runs dobot_bridge.py
+"""The service that starts the bridge from the chat (bridge/bridge_service.py): it runs dobot_bridge.py
 --commands on the device asked, one bridge at a time, and every request except GET / needs the token."""
 import json
 import signal

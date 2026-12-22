@@ -7,20 +7,13 @@ The LLM has two MCP servers and one local tool:
     page or was given by the operator;
   - ask_operator: when a value is not in the documents, or the documents disagree, the LLM asks the
     operator. The answers are saved and the builder accepts them with source "operator".
-At the end the DT is exported to results/ and, if a reference twin building/reference_dt.json is provided,
-compared with it (compare_dt.py).
 
-Models: Ollama (default) or any OpenAI-compatible server (--backend openai --base-url ...).
-
-    python building/build_agent.py --model qwen3:30b                          # asks you in the terminal
-    python building/build_agent.py --model qwen3:30b --answers my_answers.json   # fixed answers, for repeatable runs
-    python building/build_agent.py --backend openai --base-url http://127.0.0.1:8000 --model <name>
+The operator chat starts the agent (chat/build_job.py): it shows its steps, passes its questions to the operator
+and exports the DT at the end. Models: Ollama or any OpenAI-compatible server (class Backend).
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
-import argparse
-import asyncio
+_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 import json
 import os
 import re
@@ -33,7 +26,6 @@ import httpx
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-KEYS = ["x", "y", "z", "r", "j1", "j2", "j3", "j4"]
 # What the DT must say about each quantity: for the pose only the unit, for the joints also the limits.
 # At the end of the run the script checks these fields (end-of-work check, see gaps()).
 REQUIRED = {**{k: ["unit"] for k in ("x", "y", "z", "r")},
@@ -83,11 +75,13 @@ DONT_KNOW = ("i don't know", "i dont know", "don't know", "dont know", "unknown"
 
 
 class Operator:
-    """Answers ask_operator: from a file of fixed answers (repeatable runs) or from the terminal.
+    """Answers ask_operator with what the operator says; the operator chat gives interactive() (chat/build_job.py).
     Every answer is appended to `log`, the file the builder reads to accept the operator's values."""
 
-    def __init__(self, answers_file, log):
-        self.fixed = json.load(open(answers_file, encoding="utf-8")) if answers_file else None
+    def __init__(self, log):
+        """The log starts empty, and ask() writes it again after every question, because the builder reads
+        it to accept the values given by the operator.
+        """
         self.log, self.rows = log, []
         json.dump([], open(log, "w"))
 
@@ -102,9 +96,8 @@ class Operator:
         return out or ["other"]
 
     def interactive(self, keys, field, question):
-        """The operator's answer to one field, in the terminal. The operator chat replaces this method."""
-        print(f"\n  ?  The agent asks [{','.join(keys)}.{field}]: {question}")
-        return input(f"     Answer for {field} (enter = I don't know): ").strip() or "I don't know"
+        """The operator's answer to one field. The operator chat defines this method (chat/build_job.py)."""
+        raise NotImplementedError
 
     def ask(self, keys, field, question):
         """One question about one or more fields of one or more quantities; each answer is logged for
@@ -115,14 +108,8 @@ class Operator:
         fields = self.fields_of(field)
         said, known = [], set()
         for f in fields:
-            if self.fixed is not None:
-                answers = ["I don't know" if (self.fixed.get(k) or {}).get(f) is None else str(self.fixed[k][f])
-                           for k in keys]
-                answer = answers[0] if len(set(answers)) == 1 else "; ".join(f"{k}: {a}" for k, a in zip(keys, answers))
-                print(f"  ?  [{','.join(keys)}.{f}] {question}\n     fixed answer: {answer}")
-            else:
-                answer = self.interactive(keys, f, question)
-                answers = [answer] * len(keys)
+            answer = self.interactive(keys, f, question)
+            answers = [answer] * len(keys)
             for k, a in zip(keys, answers):
                 value = None if a.strip().lower().rstrip(".") in DONT_KNOW else a
                 if value is not None and f in ("min", "max"):
@@ -141,26 +128,30 @@ class Operator:
                 "If you use this value, write \"operator\" in the source of describe_quantity.")
 
 
-# 2 Dec 2026: a model in the cloud (Gemini, free tier) answers 429 when the requests per minute are used up: wait
+# a model in the cloud (Gemini, free tier) answers 429 when the requests per minute are used up: wait
 # and ask again, at most RATE_RETRY times (the local servers never answer 429)
 RATE_RETRY, RATE_WAIT_S = 4, 20
 
 
 class ServerError500(RuntimeError):
     """HTTP 500 from the model server. With qwen3.8:27b on Ollama it means the model wrote a tool call that the
-    server cannot parse ("qwen3.5 tool call parsing failed: XML syntax error", Ollama log, 27-29 Nov)."""
+    server cannot parse ("qwen3.5 tool call parsing failed: XML syntax error", Ollama log)."""
 
 
 RETRY_NOTE = ("(note from the script, not from the operator) Your last answer could not be read: the server could "
               "not parse the tool call, probably written in an invalid format. "
               "Write the call again correctly or, if you do not need a tool, answer directly.")
-MAX_RETRY = 2   # 29 Nov: before, the first HTTP 500 stopped the run
+MAX_RETRY = 2   # before, the first HTTP 500 stopped the run
 
 
 class Backend:
     """One chat turn with tools, on Ollama or on an OpenAI-compatible server."""
 
     def __init__(self, a):
+        """Keep the options of the run (model, server, limits) and open one HTTP client for all the
+        turns. The timeout is long (1800 s, 30 minutes) because a local model can reason for a long
+        time before answering.
+        """
         self.a, self.http = a, httpx.Client(trust_env=False, timeout=1800)
         self.stats = {}   # times of the last turn, as reported by Ollama (only read by the chat)
         self.retries = 0  # HTTP 500 answers retried so far, in this run
@@ -181,6 +172,18 @@ class Backend:
                       f"({attempt + 1}/{MAX_RETRY}) [{str(e)[:150]}]")
 
     def _chat(self, messages, tools):
+        """Send the conversation and the tools to the model server and return (message of the model, tool
+        calls).
+
+        Two kinds of server are supported. Ollama has its own API (/api/chat) and its own options
+        (num_ctx, num_predict, and think when it is set); the others use the OpenAI format
+        (/v1/chat/completions). Both are asked with temperature 0 and seed 42 (Gemini without the
+        seed), so that runs are as repeatable as the server allows. With the OpenAI format a 429 (too
+        many requests, models in the cloud) is retried after a wait, and the reasoning is removed from
+        the message, so that it is not sent back in the history. A 500 raises ServerError500, which
+        chat() retries with a note. Each tool call is returned as (id, tool name, arguments); Ollama
+        gives no id.
+        """
         a = self.a
         if a.backend == "ollama":
             body = {"model": a.model, "messages": messages, "stream": False,
@@ -207,7 +210,7 @@ class Backend:
             return msg, calls
         body = {"model": a.model, "messages": messages, "temperature": 0, "seed": 42,
                 "max_tokens": a.max_answer_tokens}
-        if getattr(a, "no_seed", False):   # 2 Dec: Gemini, through its OpenAI-compatible endpoint
+        if getattr(a, "no_seed", False):   # Gemini, through its OpenAI-compatible endpoint
             body.pop("seed")
         if tools:   # no tools at all (phase 2 without the DT): the key is left out
             body["tools"] = tools
@@ -235,18 +238,27 @@ class Backend:
         return msg, calls
 
     def tool_message(self, call_id, name, result):
+        """The message that gives a tool result back to the model, in the format of the server: Ollama
+        wants the tool name, the OpenAI format wants the id of the call.
+        """
         if self.a.backend == "ollama":
             return {"role": "tool", "content": result, "tool_name": name}
         return {"role": "tool", "tool_call_id": call_id, "content": result}
 
 
 def to_tool(t):
+    """Turn the description of an MCP tool into the format the model servers expect: a function with a name,
+    a description and the JSON schema of its parameters.
+    """
     schema = getattr(t, "input_schema", None) or getattr(t, "inputSchema", None) or {"type": "object"}
     return {"type": "function", "function": {"name": t.name, "description": t.description or "",
                                              "parameters": schema}}
 
 
 def text_of(result):
+    """The text of the result of an MCP tool: the tools of this project always answer with text, possibly in
+    several pieces, joined here.
+    """
     return "".join(getattr(c, "text", "") for c in (result.content or []))
 
 
@@ -270,15 +282,20 @@ def gaps(device, operator, required=None):
 
 
 async def run(a, device, operator, system=None, request=None, required=None, env_extra=None, report=None):
-    """The building agent. The command line uses only the first three arguments. The operator chat
-    (chat/build_job.py) passes its own system prompt and request, the quantities required, the folder
-    of the documents (env_extra) and `report`, called with every step so that the chat can show it."""
+    """The building agent. The operator chat (chat/build_job.py) passes its own system prompt and request,
+    the quantities required, the folder of the documents (env_extra) and `report`, called with every step
+    so that the chat can show it. Without them the agent uses SYSTEM and REQUIRED, written for the Dobot."""
     def tell(**event):
+        """Pass one step of the agent (a tool call, a check, an error) to the chat, if the chat asked for
+        it; the tests pass no report and nothing happens.
+        """
         if report:
             report(event)
     env = {**os.environ, "OPERATOR_FILE": operator.log, "SEARCH_MODE": a.search_mode, **(env_extra or {})}
     async with AsyncExitStack() as stack:
         route, tools = {}, [ASK_TOOL]
+        # Start the two MCP servers as child processes and collect their tools; route says which server answers each
+        # tool.
         for script in ("documents_mcp.py", "dt_builder_mcp.py"):
             r, w = await stack.enter_async_context(
                 stdio_client(StdioServerParameters(command=sys.executable, args=[_os.path.join(_ROOT, "mcp_servers", script)], env=env)))
@@ -293,6 +310,9 @@ async def run(a, device, operator, system=None, request=None, required=None, env
                     {"role": "user", "content": request or f"Build the DT of the device '{device}' from the documents."}]
         calls, t0, answer = [], time.time(), "(no answer: too many rounds of tools)"
         reminders = 0
+        # The agent loop, one turn of the model per round. If the model calls tools, they are run and their results
+        # go back into the conversation; if it answers without tools, the end-of-work check decides whether the
+        # answer is accepted or the model is sent back to work.
         for _ in range(a.max_rounds):
             try:
                 msg, tcs = backend.chat(messages, tools)
@@ -303,6 +323,8 @@ async def run(a, device, operator, system=None, request=None, required=None, env
                 answer = f"(interrupted: error of the model server: {e})"
                 break
             messages.append(msg)
+            # No tool call: the model thinks it has finished. The end-of-work check (gaps) looks for required fields
+            # still empty; if some are missing, a note from the script is added and the loop goes on.
             if not tcs:
                 answer = (msg.get("content") or "").split("</think>")[-1].strip()
                 try:
@@ -325,6 +347,8 @@ async def run(a, device, operator, system=None, request=None, required=None, env
                               "result": "; ".join(missing)[:300]})
                 messages.append({"role": "user", "content": text})
                 continue
+            # Run every tool call of this turn: ask_operator is answered here, the other tools by their MCP server.
+            # Results that start with ERROR count as refused calls.
             for call_id, name, args in tcs:
                 if isinstance(args, str):
                     try:
@@ -350,72 +374,7 @@ async def run(a, device, operator, system=None, request=None, required=None, env
                 tell(kind="tool", tool=name, args={k: v for k, v in args.items() if k != "device"}, ok=ok,
                      result=result[:400])
                 messages.append(backend.tool_message(call_id, name, result))
-        if backend.retries:   # 29 Nov: the turns asked again after an HTTP 500, saved with the calls
+        if backend.retries:   # the turns asked again after an HTTP 500, saved with the calls
             calls.append({"tool": "server_retry", "args": {"n": backend.retries}, "ok": True,
                           "result": f"{backend.retries} turns asked again after an error 500 of the server"})
         return answer, calls, time.time() - t0
-
-
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--model", default="qwen3:30b")
-    p.add_argument("--backend", choices=["ollama", "openai"], default="ollama")
-    p.add_argument("--base-url", help="default: http://localhost:11434 (ollama) or http://127.0.0.1:8000 (openai)")
-    p.add_argument("--device", help="default: 'Dobot Magician (LLM <model> <HHMM>)'")
-    p.add_argument("--answers", help="JSON file with the operator's fixed answers (no questions in the terminal)")
-    p.add_argument("--margin", type=float, default=10, help="margin of the alarms, in the unit of the quantity")
-    p.add_argument("--num-ctx", type=int, default=65536)
-    p.add_argument("--max-rounds", type=int, default=60)
-    p.add_argument("--max-questions", type=int, default=20)
-    p.add_argument("--max-answer-tokens", type=int, default=8192,
-                   help="cap on the tokens of one answer (reasoning included): stops a reasoning that loops")
-    p.add_argument("--search-mode", choices=["bm25", "hybrid", "semantic"], default="hybrid",
-                   help="search of the manual server: bm25 (lexical) or hybrid (bm25 + embeddings via Ollama)")
-    p.add_argument("--max-reminders", type=int, default=2,
-                   help="how many times the end-of-work check can send the LLM back (0 = no check)")
-    p.add_argument("--think", choices=["default", "off", "on"], default="default")
-    p.add_argument("--label", default="", help="free label saved with the run, e.g. 'run 2 of 3'")
-    a = p.parse_args()
-    if not a.base_url:
-        a.base_url = (os.environ.get("OLLAMA_URL", "http://localhost:11434") if a.backend == "ollama"
-                      else "http://127.0.0.1:8000")
-    stamp = datetime.now().strftime("%H%M%S")
-    tag = re.sub(r"\W+", "_", a.model).strip("_")
-    device = a.device or f"Dobot Magician (LLM {tag} {stamp})"
-
-    os.makedirs("results", exist_ok=True)
-    operator = Operator(a.answers, os.path.join("results", f"operator_{tag}_{stamp}.json"))
-    answer, calls, sec = asyncio.run(run(a, device, operator))
-    refused = sum(not c["ok"] for c in calls)
-    asked = sum(c["tool"] == "ask_operator" for c in calls)
-    rem = sum(c["tool"] in ("end_check", "controllo_fine") for c in calls)
-    print(f"\nFinal answer:\n{answer}\n\n{len(calls) - rem} calls, {refused} refused, "
-          f"{asked} questions to the operator, {rem} end-of-work checks, {sec:.0f} s")
-
-    out = os.path.join("results", f"dt_{tag}_{stamp}.json")
-    try:
-        import export_dt  # noqa: E402  (logs in to ThingsBoard only now)
-        json.dump(export_dt.export(device), open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-    except (Exception, SystemExit) as e:  # noqa: BLE001  (the run is saved anyway; export later with export_dt.py)
-        print(f"\nExport of the DT failed ({e!r}). When ThingsBoard is on: "
-              f"python building/export_dt.py \"{device}\" --out {out}")
-    with open(f"results/building_{tag}.jsonl", "a", encoding="utf-8") as f:
-        f.write(json.dumps({"model": a.model, "backend": a.backend, "think": a.think, "device": device,
-                            "label": a.label, "fixed_answers": a.answers, "margin": a.margin,
-                            "max_reminders": a.max_reminders, "max_tokens_answer": a.max_answer_tokens,
-                            "search": a.search_mode if a.search_mode == "bm25" else
-                            f"{a.search_mode}:{os.environ.get('EMBED_MODEL', 'bge-m3')}:c{os.environ.get('EMBED_CHUNK', '500')}",
-                            "reminders": rem,
-                            "answer": answer, "calls": calls, "operator": operator.rows, "dt_file": out,
-                            "seconds": round(sec, 1)}, ensure_ascii=False) + "\n")
-    if not os.path.exists(out):
-        return
-    print("DT exported to", out)
-    if os.path.exists(os.path.join("building", "reference_dt.json")):
-        import compare_dt  # noqa: E402
-        sys.argv = ["compare_dt.py", os.path.join("building", "reference_dt.json"), out, "--operator-log", operator.log]
-        compare_dt.main()
-
-
-if __name__ == "__main__":
-    main()

@@ -9,14 +9,14 @@ Two kinds of action, both on the device the chat is reading:
 The model never acts by itself: it proposes, the chat shows the proposal with a Confirm and a Cancel button, and only
 the click of the operator executes it (POST /action). The only exception is "stop", which stops the arm at once,
 because stopping must not wait (it also stops the station). The DT is the fence of the movements: a joint moves
-only if the DT has its limits and alarm thresholds, and only inside the limits; since 1 Dec 2026 a target in the
+only if the DT has its limits and alarm thresholds, and only inside the limits; a target in the
 alarm zone (between threshold and limit) is allowed with a warning on the proposal; without limits in the DT the
 movement is refused. The points of the station are checked the same way. The bridge checks again against its limits.
 Every action, proposed, confirmed, cancelled or refused, is written in results/actions.jsonl.
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
+_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 import itertools
 import json
 import os
@@ -27,9 +27,8 @@ from datetime import datetime
 LOG = os.path.join("results", "actions.jsonl")
 RPC_TIMEOUT_MS = 15000
 FRESH_S = 30                     # the arm counts as connected if its last pose is younger than this
-PROPOSAL_TTL_S = None            # 26 Nov: a proposal not confirmed within this time expired. 1 Dec, decision of the
+PROPOSAL_TTL_S = None            # a proposal not confirmed within this time expired; then, decision of the
                                  # author: no time limit; everything is checked again at the click (pose, limits, points)
-STATION_FILE = None              # 1 Dec: points of the station; None = bridge/station.json (tests change it)
 JOINTS = ("j1", "j2", "j3", "j4")
 _pending = {}                    # id -> proposed action, waiting for the click of the operator
 _news = []                       # what happened with the buttons since the last question (told to the model)
@@ -37,11 +36,15 @@ _ids = itertools.count(1)
 
 
 def _client():
+    """An HTTP client logged in to ThingsBoard (imported only when an action needs it)."""
     import thingsboard as C
     return C.client()
 
 
 def _log(**row):
+    """Append one event (proposed, confirmed, cancelled, refused, executed...) with its time to
+    results/actions.jsonl, the record of every action.
+    """
     os.makedirs(os.path.dirname(LOG), exist_ok=True)
     row["time"] = datetime.now().isoformat(timespec="seconds")
     with open(LOG, "a", encoding="utf-8") as f:
@@ -49,6 +52,7 @@ def _log(**row):
 
 
 def _device(c, name):
+    """Find a device by name; raise ValueError if it does not exist, so the reason goes back to the model."""
     r = c.get("/api/tenant/devices", params={"deviceName": name})
     if r.status_code != 200 or not r.text:
         raise ValueError(f"the device '{name}' does not exist")
@@ -56,16 +60,24 @@ def _device(c, name):
 
 
 def _attrs(c, dev_id):
+    """The server attributes of a device as a dict: limits, thresholds and the points of the station are read
+    from here.
+    """
     r = c.get(f"/api/plugins/telemetry/DEVICE/{dev_id}/values/attributes/SERVER_SCOPE")
     return {x["key"]: x["value"] for x in r.json()} if r.status_code == 200 else {}
 
 
 def _last_pose(c, dev_id):
+    """The last value of each joint and its time: {joint: (time in ms, angle)}.
+
+    A key that never received data comes back from ThingsBoard with value null: it is left out, so that it
+    counts as 'the arm is not sending data' and not as an angle.
+    """
     r = c.get(f"/api/plugins/telemetry/DEVICE/{dev_id}/values/timeseries", params={"keys": ",".join(JOINTS)})
     out = {}
     if r.status_code == 200:
         for k, v in r.json().items():
-            # 16 Dec 2026: a key that never received data comes back with "value": null (a new twin, before the bridge)
+            # a key that never received data comes back with "value": null (a new twin, before the bridge)
             if v and v[0].get("value") is not None:
                 try:
                     out[k] = (int(v[0]["ts"]), float(v[0]["value"]))
@@ -75,17 +87,21 @@ def _last_pose(c, dev_id):
 
 
 def _active_alarms(c, dev_id):
+    """The alarms of the device that are still active, newest first."""
     r = c.get(f"/api/alarm/DEVICE/{dev_id}", params={"pageSize": 100, "page": 0, "searchStatus": "ACTIVE",
                                                       "sortProperty": "createdTime", "sortOrder": "DESC"})
     return r.json().get("data", []) if r.status_code == 200 else []
 
 
 def _tell(text):
+    """Remember something that happened with the buttons (a confirmation, a stop), with the time, to tell the
+    model at the next question (see news()).
+    """
     _news.append(f"{datetime.now().strftime('%H:%M:%S')} {text}")
 
 
 def news():
-    """What the operator did with the buttons since the last question, then forgotten (24 Nov: after Confirm and Stop
+    """What the operator did with the buttons since the last question, then forgotten (after Confirm and Stop
     the model still said "the proposal is waiting for confirmation": it had not been told)."""
     out = list(_news)
     _news.clear()
@@ -93,6 +109,11 @@ def news():
 
 
 def _propose(kind, device, description, data):
+    """Store a proposal waiting for the click and return it.
+
+    The proposal gets an id (a1, a2, ...) and is written in the log. Nothing is executed here: only
+    confirm() executes, after the click, and only after checking everything again.
+    """
     pid = f"a{next(_ids)}"
     _pending[pid] = {"id": pid, "kind": kind, "device": device, "description": description, "data": data,
                      "created": time.time()}
@@ -124,7 +145,7 @@ def propose_alarm(device, name, action):
 
 def check_move(device, joint, angle):
     """((alarm_min, alarm_max), pose, warning). The target must be inside the limits of the DT, limits included.
-    1 Dec 2026, decision of the author after the laboratory: between an alarm threshold and its limit (the alarm
+    Decision of the author after the laboratory: between an alarm threshold and its limit (the alarm
     zone) the move is allowed, but `warning` says which alarm will open and how far the limit is; the operator
     sees it on the proposal before confirming. Without limits or alarm thresholds in the DT: refused, as before."""
     c = _client()
@@ -137,7 +158,7 @@ def check_move(device, joint, angle):
     if lo is None or hi is None:
         raise ValueError(f"the DT has no limits for {joint}: without documented limits I do not move it. "
                          "They must be written in the DT first (update_dt).")
-    if a.get(f"{joint}_alarm_min") is None or a.get(f"{joint}_alarm_max") is None:   # 26 Nov: no silent fallback
+    if a.get(f"{joint}_alarm_min") is None or a.get(f"{joint}_alarm_max") is None:   # no silent fallback
         raise ValueError(f"the DT has the limits of {joint} but not the alarm thresholds: without the margin I do not move it. "
                          "The alarm rules must be added first (update_dt).")
     lo, hi = float(lo), float(hi)
@@ -152,13 +173,13 @@ def check_move(device, joint, angle):
         warning = (f"{angle:g}° is in the alarm zone of {joint} (threshold {safe_lo:g}°, limit {lo:g}°): the alarm "
                    f"«{joint} near minimum» will open; {angle - lo:g}° from the limit")
     pose = _last_pose(c, dev_id)
-    if joint not in pose or time.time() * 1000 - pose[joint][0] > FRESH_S * 1000:   # 26 Nov: this joint, not any key
+    if joint not in pose or time.time() * 1000 - pose[joint][0] > FRESH_S * 1000:   # this joint, not any key
         raise ValueError("the arm is not sending data (bridge off or arm disconnected): I cannot move it")
     return (safe_lo, safe_hi), pose, warning
 
 
 def check_connected(device):
-    """The arm must be sending its pose (all four joints, younger than FRESH_S): 26 Nov, also for home."""
+    """The arm must be sending its pose (all four joints, younger than FRESH_S): also for home."""
     c = _client()
     dev = _device(c, device)
     pose = _last_pose(c, dev["id"]["id"])
@@ -184,7 +205,7 @@ def _zone(a, joint, value):
     return None, None
 
 
-# ---------------------------------------------------------------- 1 Dec 2026: named points of the station, in the DT
+# ---------------------------------------------------------------- named points of the station, in the DT
 
 POINT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$")
 POSE_KEYS = ("x", "y", "z", "r") + JOINTS
@@ -192,6 +213,9 @@ TEACH_FRESH_S = 5                # the pose saved as a point must be this recent
 
 
 def _points(a):
+    """The points of the station saved in the DT (attribute station_points), as a dict; an empty dict if
+    there are none or the attribute is not valid JSON.
+    """
     p = a.get("station_points")
     if isinstance(p, str):
         try:
@@ -259,7 +283,7 @@ def point_save(device, name, which):
 
 
 def point_set(device, name, which, joints):
-    """1 Dec: a pose of a point typed by the operator (joint angles), new or to correct one; x, y, z, r are not known
+    """A pose of a point typed by the operator (joint angles), new or to correct one; x, y, z, r are not known
     and the pose is marked as typed. The state against the DT is given back, as for a saved pose."""
     name = str(name or "").strip()
     if not POINT_NAME.match(name):
@@ -291,6 +315,7 @@ def point_set(device, name, which, joints):
 
 
 def point_delete(device, name):
+    """Delete a point of the station from the DT (Points tab of the chat)."""
     c = _client()
     dev = _device(c, device)
     dev_id = dev["id"]["id"]
@@ -302,7 +327,7 @@ def point_delete(device, name):
     _log(event="point deleted", device=device, point=name)
 
 
-# ---------------------------------------------------------------- 1 Dec 2026: alarm thresholds, Alarms section
+# ---------------------------------------------------------------- alarm thresholds, Alarms section
 
 def alarms_list(device):
     """The quantities of the DT with an alarm threshold: limits, thresholds and who set them."""
@@ -408,34 +433,14 @@ def check_dt_points(device, names):
 
 
 def _speed(speed):
+    """Check the speed of a proposal: None (the speed of the bridge, 20%) or a number from 1 to 20. A bool is
+    refused, because in Python True also counts as the number 1.
+    """
     if speed is None:
         return None
     if isinstance(speed, bool) or not isinstance(speed, (int, float)) or not 1 <= speed <= 20:
         raise ValueError("the speed is a percentage from 1 to 20 (20 = the speed of the bridge)")
     return float(speed)
-
-
-def check_station(device):
-    """1 Dec 2026, the pick-and-place station: every taught point (bridge/station.json) must be inside the limits of
-    the DT, for all four joints; points in an alarm zone are allowed with a warning, as for move_joint.
-    Returns (number of points, list of warnings); ValueError with all the problems otherwise."""
-    import station as S
-    pts = S.load_points(STATION_FILE or S.FILE)
-    c = _client()
-    dev = _device(c, device)
-    a = _attrs(c, dev["id"]["id"])
-    refused, warnings = [], []
-    for name, p in pts.items():
-        for j in JOINTS:
-            no, warn = _zone(a, j, p[j])
-            if no:
-                refused.append(f"{name}: {no}")
-            if warn:
-                warnings.append(f"{name}: {warn}")
-    if refused:
-        raise ValueError("the station cannot start: " + "; ".join(refused))
-    check_connected(device)
-    return len(pts), warnings
 
 
 def _check_steps(device, steps):
@@ -449,9 +454,9 @@ def _check_steps(device, steps):
     a = _attrs(c, dev["id"]["id"])
     pts = _points(a)
     out, lines, warnings = [], [], []
-    where = None              # 1 Dec: the last pose reached: the gripper at an "up" pose takes or leaves nothing
-    left_at = None            # 1 Dec: (point, step) where the object was left, to check where it is taken again
-    plan = []                 # 1 Dec: errors of the plan (not of the limits): the model must correct the sequence
+    where = None              # the last pose reached: the gripper at an "up" pose takes or leaves nothing
+    left_at = None            # (point, step) where the object was left, to check where it is taken again
+    plan = []                 # errors of the plan (not of the limits): the model must correct the sequence
     for i, st in enumerate(steps, 1):
         st = st if isinstance(st, dict) else {}
         act = st.get("action")
@@ -480,7 +485,7 @@ def _check_steps(device, steps):
                     raise ValueError(f"step {i} ({n} {w}): {no}")
                 if warn:
                     warnings.append(f"step {i} ({n} {w}): {warn}")
-            if w == "down" and where not in ((n, "up"), (n, "down")):   # 1 Dec: going down without passing above it
+            if w == "down" and where not in ((n, "up"), (n, "down")):   # going down without passing above it
                 plan.append(f"step {i}: it goes down to {n} without passing above it first ({n} up): the move "
                                 "may pass low over the table")
             out.append({"type": "pose", "name": f"{n} {w}", "joints": pose})
@@ -522,6 +527,12 @@ def _check_steps(device, steps):
 
 
 def _propose_sequence(device, steps, speed=None):
+    """Check every step of a sequence and propose it as one action, to be confirmed once.
+
+    Every step is checked against the DT (_check_steps): a step outside the limits refuses the whole
+    sequence; a step in the alarm zone adds a warning. The arm must be sending data. The card shows the
+    steps numbered, one per line.
+    """
     seq, lines, warnings = _check_steps(device, steps)
     v = _speed(speed)
     check_connected(device)
@@ -532,13 +543,13 @@ def _propose_sequence(device, steps, speed=None):
     params = {"steps": seq}
     if v:
         params["speed"] = v
-    # 1 Dec: the steps also as a list, shown numbered on the card (one long sentence was hard to read)
+    # the steps also as a list, shown numbered on the card (one long sentence was hard to read)
     return _propose("arm", device, text, {"method": "sequence", "params": params, "warning": warning,
                                               "request": steps, "steps_text": [x.split(". ", 1)[1] for x in lines]})
 
 
 def propose_go_point(device, name, height):
-    """2 Dec 2026: the "Go" button of the Points tab, without the model: the arm goes to a point of the DT, after the
+    """The "Go" button of the Points tab, without the model: the arm goes to a point of the DT, after the
     operator's Confirm, with the checks of a sequence. "down" passes through "up" first (never low over the table)."""
     height = str(height or "up")
     if height not in ("up", "down"):
@@ -552,7 +563,7 @@ def propose_go_point(device, name, height):
 def propose_arm(device, command, joint=None, angle=None, action=None, cycles=None, start_from=None, to_point=None,
                 speed=None, steps=None, use_gripper=None):
     """Proposal of a command to the arm; "stop" is not proposed, it is executed at once (execute_now).
-    1 Dec 2026: also "gripper" (open, close, off) and "start_cycle" (the pick-and-place station, `cycles` cycles)."""
+    Also "gripper" (open, close, off) and "start_cycle" (the pick-and-place station, `cycles` cycles)."""
     if command == "gripper":
         what = {a: a for a in ("open", "close", "off")}.get(str(action or "").lower())
         if what is None:
@@ -577,7 +588,7 @@ def propose_arm(device, command, joint=None, angle=None, action=None, cycles=Non
         v = _speed(speed)
         pts, warnings = check_dt_points(device, (src, dst))
         how = f"{v:g}%" if v else "20%"
-        # 2 Dec: False = only the movements, no gripper and no air pump. 4 Dec: some models send the boolean as a
+        # False = only the movements, no gripper and no air pump. Some models send the boolean as a
         # string ("False", "false"): read as text, not as a non-empty (true) value
         if isinstance(use_gripper, str):
             use_gripper = {"false": False, "no": False, "0": False}.get(use_gripper.strip().lower(), True)
@@ -608,7 +619,7 @@ def propose_arm(device, command, joint=None, angle=None, action=None, cycles=Non
                                                   "steps_text": steps_text})
     if command == "sequence":
         return _propose_sequence(device, steps, speed)
-    if command == "maintenance_done":       # 2 Dec: the maintenance scenario: the arm does not move
+    if command == "maintenance_done":       # the maintenance scenario: the arm does not move
         check_connected(device)
         return _propose("arm", device, f"Record the maintenance of the gripper of «{device}»: the count of the grips "
                         "since the last maintenance (gripper_grips) goes back to 0, and the time of this maintenance is "
@@ -638,6 +649,12 @@ def propose_arm(device, command, joint=None, angle=None, action=None, cycles=Non
 # ---------------------------------------------------------------- execution
 
 def _rpc(device, method, params):
+    """Send a command to the bridge through ThingsBoard (two-way RPC) and wait for its answer. Returns (ok,
+    message).
+
+    If the bridge does not answer within RPC_TIMEOUT_MS (HTTP 408 or 504), the message says that it is
+    probably not running with --commands.
+    """
     c = _client()
     dev = _device(c, device)
     r = c.post(f"/api/rpc/twoway/{dev['id']['id']}", json={"method": method, "params": params,
@@ -663,13 +680,13 @@ def execute_now(device, command, origin="chat"):
 
 
 def shown(pid):
-    """1 Dec: the proposal is shown to the operator now: its time to live starts here, not when the model made it."""
+    """The proposal is shown to the operator now: its time to live starts here, not when the model made it."""
     if pid in _pending:
         _pending[pid]["created"] = time.time()
 
 
 def discard(pid, reason):
-    """1 Dec: a proposal withdrawn without the operator (a later proposal of the same answer replaces it)."""
+    """A proposal withdrawn without the operator (a later proposal of the same answer replaces it)."""
     act = _pending.pop(pid, None)
     if act is not None:
         _log(event="discarded", outcome=reason, **act)
@@ -680,7 +697,7 @@ def confirm(pid, yes):
     act = _pending.pop(pid, None)
     if act is None:
         return False, "action not found (already confirmed or cancelled, or the chat was restarted)"
-    if yes and PROPOSAL_TTL_S is not None and time.time() - act["created"] > PROPOSAL_TTL_S:   # 26 Nov (off since 1 Dec)
+    if yes and PROPOSAL_TTL_S is not None and time.time() - act["created"] > PROPOSAL_TTL_S:   # off while it is None
         _log(event="expired", **act)
         _tell(f"the operator confirmed «{act['description']}» after more than {PROPOSAL_TTL_S} s: proposal expired, "
               "not executed")

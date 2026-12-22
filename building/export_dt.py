@@ -1,23 +1,24 @@
-"""Exports the DT of a device from ThingsBoard to a JSON file, to keep it or to compare it with another.
-
-The JSON has the same shape as reference_dt.json (the DT built by hand from the manual), so that
-compare_dt.py can compare the DT built by the LLM with the reference.
-
-    python building/export_dt.py "Dobot Magician (LLM)"                      # -> results/dt_Dobot_Magician_LLM.json
-    python building/export_dt.py "Dobot Magician (LLM)" --out my_twin.json
+"""Exports the DT of a device from ThingsBoard to a JSON file: the declared quantities, what is documented for
+each of them with its source, the alarm rules and the calculated fields. The building agent, the operator chat
+and the reading tools (dt_reader_mcp.py) call export().
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
-import argparse
+_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 import json
-import os
-import re
 
 import dt_builder_mcp as B
 
 
 def export(device):
+    """Read from ThingsBoard the whole DT of a device and return it as a plain dict.
+
+    It contains: the quantities with meaning, unit, limits, source, quoted words and provenance (from the
+    attributes dt_<key>); the alarm rules of the profile, each with name, severity, key, comparison,
+    threshold and description (the threshold is read from its attribute when the rule points to one); and
+    the calculated fields with their expression and output (None if they cannot be read). The chat
+    shows it as the card of the DT.
+    """
     dev = B._device(device)
     if dev is None:
         raise SystemExit(f"The device '{device}' does not exist.")
@@ -49,19 +50,3 @@ def export(device):
     return {"device": device, "profile": dev["type"], "declared_keys": B._declared(attrs),
             "declared_keys_source": attrs.get("dt_declared_keys_source"), "quantities": quantities,
             "alarm_rules": rules, "calculated_fields": fields}
-
-
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("device")
-    p.add_argument("--out")
-    a = p.parse_args()
-    out = a.out or os.path.join("results", "dt_" + re.sub(r"\W+", "_", a.device).strip("_") + ".json")
-    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
-    with open(out, "w", encoding="utf-8") as f:
-        json.dump(export(a.device), f, ensure_ascii=False, indent=2)
-    print("Written", out)
-
-
-if __name__ == "__main__":
-    main()

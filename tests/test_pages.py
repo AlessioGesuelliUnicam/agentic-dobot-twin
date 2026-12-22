@@ -1,5 +1,5 @@
 """Page numbers: a quote is checked on the page the model cites, so the printed numbering is used only when it is
-reliable; otherwise the page of the PDF (Festo catalogues, 24 Nov)."""
+reliable; otherwise the page of the PDF (Festo catalogues)."""
 from prepare_manuals import numbering_reliable, printed_number, title_of
 
 

@@ -13,7 +13,7 @@ System administrator: TB_SYSADMIN / TB_SYSADMIN_PASS (default: the demo account 
 """
 import os as _os, sys as _sys  # kit_dobot is split in folders: every folder must be importable
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "experiments", "chat", "bridge")]
+_sys.path[:0] = [_os.path.join(_ROOT, _d) for _d in ("common", "mcp_servers", "building", "reading", "chat", "bridge")]
 import argparse
 import os
 
@@ -31,6 +31,13 @@ def needs_raising(current, at_least):
 
 
 def main():
+    """Read, and if asked change, the maximum number of calculated fields per entity in the tenant profile of
+    ThingsBoard.
+
+    The test installation allows only five, too few for the use case. Steps: log in, read the default
+    tenant profile, find the one setting whose name speaks of calculated fields per entity, print it, and
+    (unless --show-only) write the new value. With --at-least the value is changed only when it is lower.
+    """
     p = argparse.ArgumentParser()
     p.add_argument("--value", type=int, default=10)
     p.add_argument("--show-only", action="store_true")
